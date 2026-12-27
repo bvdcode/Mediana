@@ -111,46 +111,18 @@ namespace Mediana.Containers.Wave
                 switch (id)
                 {
                     case FormatChunk:
-                        if (formatRead || chunkSize < 16)
-                        {
-                            throw new InvalidDataException("The WAVE format chunk is duplicated or truncated.");
-                        }
-                        if (chunkSize > options.MaxFormatBytes)
-                        {
-                            throw new NotSupportedException("The WAVE format chunk exceeds its configured size.");
-                        }
-                        CountMetadata(chunkSize);
-                        using (WritableMediaBuffer format = allocator.Allocate((int)chunkSize))
-                        {
-                            await ReadAsync(format.Memory, cancellationToken).ConfigureAwait(false);
-                            ReadFormat(format.Memory.Span);
-                        }
+                        await ReadFormatChunkAsync(chunkSize, formatRead, cancellationToken).ConfigureAwait(false);
                         formatRead = true;
-                        await SkipMetadataAsync(chunkSize & 1, cancellationToken).ConfigureAwait(false);
                         break;
                     case FactChunk when compressedConfiguration?.CanTrimFinalBlock == true:
-                        if (factSampleCount is not null || chunkSize < sizeof(uint))
-                        {
-                            throw new InvalidDataException("The WAVE ADPCM fact chunk is duplicated or truncated.");
-                        }
-                        CountMetadata(sizeof(uint));
-                        await ReadAsync(scratch.Memory[..sizeof(uint)], cancellationToken).ConfigureAwait(false);
-                        factSampleCount = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Memory.Span);
-                        await SkipMetadataAsync((long)chunkSize - sizeof(uint) + (chunkSize & 1), cancellationToken).ConfigureAwait(false);
+                        await ReadFactChunkAsync(chunkSize, cancellationToken).ConfigureAwait(false);
                         break;
                     case DataChunk:
                         if (!formatRead)
                         {
                             throw new InvalidDataException("WAVE data requires an earlier format chunk.");
                         }
-                        dataRemaining = chunkSize;
-                        dataPadding = (chunkSize & 1) != 0;
-                        SamplesPerChannel = GetDataSampleCount(chunkSize);
-                        long packetBytes = (long)Math.Max(1, options.SamplesPerPacket / samplesPerBlock) * blockAlignment;
-                        packetCount = (chunkSize + packetBytes - 1) / packetBytes;
-                        EncodedStreamInfo stream = Streams[0];
-                        Streams = Array.AsReadOnly(new[] { new EncodedStreamInfo(stream.StreamIndex, stream.Kind, stream.CodecId, stream.Format,
-                            stream.TimeBase, stream.Configuration.Span, codedDuration: Duration) });
+                        ConfigureDataChunk(chunkSize);
                         return;
                     default:
                         await SkipChunkAsync(id, chunkSize, cancellationToken).ConfigureAwait(false);
@@ -158,6 +130,49 @@ namespace Mediana.Containers.Wave
                 }
             }
             throw new InvalidDataException("The WAVE file has no data chunk.");
+        }
+
+        private async ValueTask ReadFormatChunkAsync(uint chunkSize, bool formatRead, CancellationToken cancellationToken)
+        {
+            if (formatRead || chunkSize < 16)
+            {
+                throw new InvalidDataException("The WAVE format chunk is duplicated or truncated.");
+            }
+            if (chunkSize > options.MaxFormatBytes)
+            {
+                throw new NotSupportedException("The WAVE format chunk exceeds its configured size.");
+            }
+            CountMetadata(chunkSize);
+            using (WritableMediaBuffer format = allocator.Allocate((int)chunkSize))
+            {
+                await ReadAsync(format.Memory, cancellationToken).ConfigureAwait(false);
+                ReadFormat(format.Memory.Span);
+            }
+            await SkipMetadataAsync(chunkSize & 1, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async ValueTask ReadFactChunkAsync(uint chunkSize, CancellationToken cancellationToken)
+        {
+            if (factSampleCount is not null || chunkSize < sizeof(uint))
+            {
+                throw new InvalidDataException("The WAVE ADPCM fact chunk is duplicated or truncated.");
+            }
+            CountMetadata(sizeof(uint));
+            await ReadAsync(scratch.Memory[..sizeof(uint)], cancellationToken).ConfigureAwait(false);
+            factSampleCount = BinaryPrimitives.ReadUInt32LittleEndian(scratch.Memory.Span);
+            await SkipMetadataAsync((long)chunkSize - sizeof(uint) + (chunkSize & 1), cancellationToken).ConfigureAwait(false);
+        }
+
+        private void ConfigureDataChunk(uint chunkSize)
+        {
+            dataRemaining = chunkSize;
+            dataPadding = (chunkSize & 1) != 0;
+            SamplesPerChannel = GetDataSampleCount(chunkSize);
+            long packetBytes = (long)Math.Max(1, options.SamplesPerPacket / samplesPerBlock) * blockAlignment;
+            packetCount = (chunkSize + packetBytes - 1) / packetBytes;
+            EncodedStreamInfo stream = Streams[0];
+            Streams = Array.AsReadOnly(new[] { new EncodedStreamInfo(stream.StreamIndex, stream.Kind, stream.CodecId, stream.Format,
+                stream.TimeBase, stream.Configuration.Span, codedDuration: Duration) });
         }
 
         private void ReadFormat(ReadOnlySpan<byte> bytes)
