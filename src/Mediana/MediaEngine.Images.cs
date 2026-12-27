@@ -18,20 +18,19 @@ namespace Mediana
         {
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(allocator);
-            options ??= new ImageOpenOptions();
-            request ??= new ImageDecodeRequest();
-            int probeLength = GetImageProbeLength(options, cancellationToken);
-            using WritableMediaBuffer writable = allocator.Allocate(Math.Min(probeLength, options.MaxInputBytes));
+            (ImageDecodeRequest decodeRequest, ImageOpenOptions openOptions, int probeLength) =
+                PrepareImageDecode(request, options, cancellationToken);
+            using WritableMediaBuffer writable = allocator.Allocate(Math.Min(probeLength, openOptions.MaxInputBytes));
             int read = await MediaInputProbe.ReadAsync(source, writable.Memory, cancellationToken).ConfigureAwait(false);
-            IImageDecoder? opening = FindConfiguredImageDecoder(writable.Memory.Span[..read], source.Length ?? (read < writable.Memory.Length ? read : null), options);
-            if (opening is not null) { request.Validate(opening.Features); }
+            IImageDecoder? opening = FindConfiguredImageDecoder(writable.Memory.Span[..read],
+                source.Length ?? (read < writable.Memory.Length ? read : null), openOptions);
+            ValidateImageRequest(opening, decodeRequest);
             using MediaBuffer prefix = writable.Publish();
             await using IByteSource replay = MediaInputProbe.Replay(source, prefix, read);
-            using MediaBuffer input = await EncodedImageInput.ReadAsync(replay, options.MaxInputBytes, allocator, cancellationToken).ConfigureAwait(false);
-            IImageDecoder decoder = FindConfiguredImageDecoder(input.Memory.Span[..Math.Min(probeLength, input.Memory.Length)], input.Memory.Length, options)
-                ?? throw new NotSupportedException("No registered image decoder recognizes the input.");
-            request.Validate(decoder.Features);
-            return await DecodeConfiguredImageAsync(input.Memory, request, allocator, options, cancellationToken).ConfigureAwait(false);
+            using MediaBuffer input = await EncodedImageInput.ReadAsync(replay, openOptions.MaxInputBytes, allocator, cancellationToken).ConfigureAwait(false);
+            _ = SelectImageDecoder(input.Memory.Span[..Math.Min(probeLength, input.Memory.Length)],
+                input.Memory.Length, decodeRequest, openOptions);
+            return await DecodeConfiguredImageAsync(input.Memory, decodeRequest, allocator, openOptions, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Decodes complete encoded bytes without copying them into another input/probe buffer.
@@ -42,17 +41,41 @@ namespace Mediana
             ImageDecodeRequest? request = null, ImageOpenOptions? options = null, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(allocator);
-            options ??= new ImageOpenOptions();
-            request ??= new ImageDecodeRequest();
-            int probeLength = GetImageProbeLength(options, cancellationToken);
-            if (encoded.Length > options.MaxInputBytes)
+            (ImageDecodeRequest decodeRequest, ImageOpenOptions openOptions, int probeLength) =
+                PrepareImageDecode(request, options, cancellationToken);
+            if (encoded.Length > openOptions.MaxInputBytes)
             {
                 throw new NotSupportedException("The encoded image exceeds the configured input byte limit.");
             }
-            IImageDecoder decoder = FindConfiguredImageDecoder(encoded.Span[..Math.Min(probeLength, encoded.Length)], encoded.Length, options)
+            _ = SelectImageDecoder(encoded.Span[..Math.Min(probeLength, encoded.Length)], encoded.Length,
+                decodeRequest, openOptions);
+            return DecodeConfiguredImageAsync(encoded, decodeRequest, allocator, openOptions, cancellationToken);
+        }
+
+        private (ImageDecodeRequest Request, ImageOpenOptions Options, int ProbeLength) PrepareImageDecode(
+            ImageDecodeRequest? request, ImageOpenOptions? options, CancellationToken cancellationToken)
+        {
+            ImageOpenOptions openOptions = options ?? new ImageOpenOptions();
+            ImageDecodeRequest decodeRequest = request ?? new ImageDecodeRequest();
+            int probeLength = GetImageProbeLength(openOptions, cancellationToken);
+            return (decodeRequest, openOptions, probeLength);
+        }
+
+        private IImageDecoder SelectImageDecoder(ReadOnlySpan<byte> prefix, long? encodedLength,
+            ImageDecodeRequest request, ImageOpenOptions options)
+        {
+            IImageDecoder decoder = FindConfiguredImageDecoder(prefix, encodedLength, options)
                 ?? throw new NotSupportedException("No registered image decoder recognizes the input.");
             request.Validate(decoder.Features);
-            return DecodeConfiguredImageAsync(encoded, request, allocator, options, cancellationToken);
+            return decoder;
+        }
+
+        private static void ValidateImageRequest(IImageDecoder? decoder, ImageDecodeRequest request)
+        {
+            if (decoder is not null)
+            {
+                request.Validate(decoder.Features);
+            }
         }
 
         private int GetImageProbeLength(ImageOpenOptions options, CancellationToken token)
