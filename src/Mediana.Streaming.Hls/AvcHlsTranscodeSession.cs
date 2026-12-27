@@ -211,39 +211,17 @@ namespace Mediana.Streaming.Hls
                 ArgumentOutOfRangeException.ThrowIfNegative(number);
                 ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(number, Windows.Count);
                 ArgumentNullException.ThrowIfNull(destination);
-                if (!destination.CanWrite) { throw new ArgumentException("The segment destination must be writable.", nameof(destination)); }
+                if (!destination.CanWrite)
+                {
+                    throw new ArgumentException("The segment destination must be writable.", nameof(destination));
+                }
                 cancellationToken.ThrowIfCancellationRequested();
                 HlsVideoWindow window = Windows[number];
-                List<MediaTrackRequest> requests = [new VideoEncodingRequest(inputStream.StreamIndex, track.Stream.StreamIndex,
-                    new H264EncoderFactory(options), preparationOptions, track.TimeBase, VideoIntervalAlignment.CompleteFrames)
-                    {
-                        BufferPreparedFrames = overlapVideoPreparation,
-                        IndependentGroupFrameCapacity = segmentOptions?.ParallelVideoFrameCapacity,
-                        DiscardUnusedPreroll = true,
-                        IndexedGroups = GetIndexedGroups(segmentOptions)
-                    }];
-                if (audio?.CreateRequest(window) is MediaTrackRequest audioRequest) { requests.Add(audioRequest); }
-                MediaProcessingOptions processingOptions = new()
-                {
-                    Selection = new(window.Start, window.End),
-                    Input = segmentOptions?.Input ?? new(),
-                    ReuseVideoDecoder = ReuseVideoDecoder
-                };
+                List<MediaTrackRequest> requests = CreateRequests(window, overlapVideoPreparation, segmentOptions);
+                MediaProcessingOptions processingOptions = CreateProcessingOptions(window, segmentOptions);
                 IndexedVideoContinuation? continuation = intervals.Begin(engine, requests, allocator, processingOptions);
-                HlsMediaSegment segment;
-                await using (MediaProcessingSession processing = await engine.OpenProcessingCoreAsync(reader, requests, allocator,
-                    continuation?.Allocator, processingOptions, cancellationToken, continuation).ConfigureAwait(false))
-                {
-                    foreach (EncodedStreamInfo stream in processing.Streams)
-                    {
-                        EncodedStreamInfo expected = Streams.Single(item => item.StreamIndex == stream.StreamIndex);
-                        if (stream.TimeBase != expected.TimeBase || !stream.Configuration.Span.SequenceEqual(expected.Configuration.Span))
-                        { throw new InvalidOperationException("The encoder configuration changed between segment requests."); }
-                    }
-                    await using HlsFragmentPacketBuffer output = new(track, tracks, destination, allocator, checked((uint)number + 1), window);
-                    await processing.WriteAsync(output, cancellationToken).ConfigureAwait(false);
-                    segment = new(number, window.Start, window.Duration, output.BytesWritten);
-                }
+                HlsMediaSegment segment = await EncodeSegmentAsync(number, window, destination, requests, processingOptions,
+                    continuation, cancellationToken).ConfigureAwait(false);
                 completed = true;
                 return segment;
             }
@@ -251,6 +229,55 @@ namespace Mediana.Streaming.Hls
             {
                 try { intervals.Finish(completed); }
                 finally { Volatile.Write(ref busy, 0); }
+            }
+        }
+
+        private List<MediaTrackRequest> CreateRequests(HlsVideoWindow window, bool overlapVideoPreparation,
+            AvcHlsSegmentOptions? segmentOptions)
+        {
+            List<MediaTrackRequest> requests = [new VideoEncodingRequest(inputStream.StreamIndex, track.Stream.StreamIndex,
+                new H264EncoderFactory(options), preparationOptions, track.TimeBase, VideoIntervalAlignment.CompleteFrames)
+                {
+                    BufferPreparedFrames = overlapVideoPreparation,
+                    IndependentGroupFrameCapacity = segmentOptions?.ParallelVideoFrameCapacity,
+                    DiscardUnusedPreroll = true,
+                    IndexedGroups = GetIndexedGroups(segmentOptions)
+                }];
+            if (audio?.CreateRequest(window) is MediaTrackRequest audioRequest)
+            {
+                requests.Add(audioRequest);
+            }
+            return requests;
+        }
+
+        private MediaProcessingOptions CreateProcessingOptions(HlsVideoWindow window, AvcHlsSegmentOptions? segmentOptions) => new()
+        {
+            Selection = new(window.Start, window.End),
+            Input = segmentOptions?.Input ?? new(),
+            ReuseVideoDecoder = ReuseVideoDecoder
+        };
+
+        private async ValueTask<HlsMediaSegment> EncodeSegmentAsync(int number, HlsVideoWindow window, Stream destination,
+            List<MediaTrackRequest> requests, MediaProcessingOptions processingOptions,
+            IndexedVideoContinuation? continuation, CancellationToken cancellationToken)
+        {
+            await using MediaProcessingSession processing = await engine.OpenProcessingCoreAsync(reader, requests, allocator,
+                continuation?.Allocator, processingOptions, cancellationToken, continuation).ConfigureAwait(false);
+            ValidateOutputStreams(processing.Streams);
+            await using HlsFragmentPacketBuffer output = new(track, tracks, destination, allocator, checked((uint)number + 1), window);
+            await processing.WriteAsync(output, cancellationToken).ConfigureAwait(false);
+            return new(number, window.Start, window.Duration, output.BytesWritten);
+        }
+
+        private void ValidateOutputStreams(IReadOnlyList<EncodedStreamInfo> streams)
+        {
+            foreach (EncodedStreamInfo stream in streams)
+            {
+                EncodedStreamInfo expected = Streams.Single(item => item.StreamIndex == stream.StreamIndex);
+                if (stream.TimeBase != expected.TimeBase || !stream.Configuration.Span.SequenceEqual(expected.Configuration.Span))
+                {
+                    throw new InvalidOperationException("The encoder configuration changed between segment requests.");
+                }
             }
         }
 
