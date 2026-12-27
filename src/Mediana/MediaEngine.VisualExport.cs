@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Runtime.CompilerServices;
 using Mediana.Codecs;
 using Mediana.Containers;
 using Mediana.Core;
@@ -119,32 +118,18 @@ namespace Mediana
                 Request = options.Input.Request with { WarningHandler = options.Input.Request.WarningHandler + Warn }
             };
             await using VisualSession session = await OpenVisualAsync(source, allocator, input, cancellationToken).ConfigureAwait(false);
-            VideoFrameTimeQuantizer clock = new(encoder.DurationTimeBase);
-            long count = 0, ticks = 0;
-            int width = 0, height = 0;
-            MediaTimestamp? first = null;
             using CountingWriteStream output = new(destination);
-            long bytes = await encoder.EncodeAsync(PrepareAsync(cancellationToken), output, allocator, cancellationToken).ConfigureAwait(false);
-            MediaDuration duration = new(ticks, encoder.DurationTimeBase);
-            progress?.Invoke(new(duration, bytes, true, session.CodedDuration));
-            return new(count, bytes, width, height, first, duration) { StreamIndex = session.StreamIndex };
-
-            async IAsyncEnumerable<VideoFrame> PrepareAsync([EnumeratorCancellation] CancellationToken token)
-            {
-                while (await session.ReadFrameAsync(token).ConfigureAwait(false) is VideoFrame frame)
+            VisualAnimationFrameReader frames = new(session, encoder, allocator, options,
+                duration =>
                 {
-                    using (frame)
-                    using (VideoFrame pixels = VisualFramePreparation.Apply(frame, session.DisplayMatrix ?? throw new NotSupportedException("The video stream has no display transform interpretation."), false, options, allocator, token))
-                    using (VideoFrame timed = clock.Apply(pixels))
-                    {
-                        if (count == 0) { first = timed.Timestamp; width = timed.Format.Width; height = timed.Format.Height; }
-                        yield return timed;
-                        count = checked(count + 1);
-                        ticks = checked(ticks + timed.Duration!.Value.Value);
-                        progress?.Invoke(new(new(ticks, encoder.DurationTimeBase), output.BytesWritten, false, session.CodedDuration));
-                    }
-                }
-            }
+                    progress?.Invoke(new(duration, output.BytesWritten, false, session.CodedDuration));
+                    return ValueTask.CompletedTask;
+                });
+            long bytes = await encoder.EncodeAsync(frames.ReadAsync(cancellationToken), output, allocator, cancellationToken).ConfigureAwait(false);
+            MediaDuration duration = frames.Duration;
+            progress?.Invoke(new(duration, bytes, true, session.CodedDuration));
+            return new(frames.Count, bytes, frames.Width, frames.Height, frames.FirstTimestamp, duration)
+            { StreamIndex = session.StreamIndex };
         }
 
         private static void ValidateDestination(Stream destination)
