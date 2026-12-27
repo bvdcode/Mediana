@@ -63,6 +63,11 @@ namespace Mediana.Execution
                 throw new NotSupportedException("This codec restart requires decoder and container preroll support.");
             }
             decoder.Reset();
+            SetRestartPosition(indexed, point, packet);
+        }
+
+        private void SetRestartPosition(IndexedPacketReader indexed, ContainerSeekPoint point, MediaPacket packet)
+        {
             pendingPacket?.Dispose();
             pendingPacket = packet.Retain();
             indexed.Reposition(point.PacketIndex + 1);

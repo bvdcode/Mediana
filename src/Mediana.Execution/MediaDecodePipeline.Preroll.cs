@@ -57,12 +57,7 @@ namespace Mediana.Execution
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     preroll.ResetForPreroll(distance, point.PacketIndex == 0);
-                    pendingPacket?.Dispose();
-                    pendingPacket = null;
-                    pendingPacket = packet.Retain();
-                    indexed.Reposition(point.PacketIndex + 1);
-                    inputCompleted = false;
-                    ended = false;
+                    SetRestartPosition(indexed, point, packet);
                     return;
                 }
                 before = point.PacketIndex;
