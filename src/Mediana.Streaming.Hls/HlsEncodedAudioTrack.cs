@@ -76,26 +76,56 @@ namespace Mediana.Streaming.Hls
             CancellationToken token)
         {
             AacEncodingInterval interval = GetInterval(window);
-            if (!interval.HasPackets || interval.Input.End.CompareTo(settings.Presentation.Start) <= 0 ||
-                interval.Input.Start.CompareTo(settings.Presentation.End) >= 0) { return false; }
+            if (!HasSourceAudio(interval))
+            {
+                return false;
+            }
             int stream = settings.SourceStreamIndex;
             long count = reader.GetPacketCount(stream);
-            if (count == 0) { return false; }
-            ContainerPacketTiming last = reader.GetPacketTiming(stream, count - 1, token);
-            if (last.PresentationTime is MediaTimestamp pts && last.Duration is MediaDuration duration)
+            if (count == 0)
             {
-                TimeBase samples = new(1, settings.InputFormat.SampleRate);
-                long end = checked(pts.Rescale(samples, TimestampRounding.NearestEven).Value +
-                    new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(samples, TimestampRounding.NearestEven).Value);
-                if (end < interval.Input.End.Rescale(samples, TimestampRounding.NearestEven).Value &&
-                    end < settings.Presentation.End.Rescale(samples, TimestampRounding.NearestEven).Value &&
-                    range.ExtendEnd()) { return true; }
+                return false;
             }
+            if (TryExtendEnd(reader, range, interval, stream, count, token))
+            {
+                return true;
+            }
+            return TryExtendOpening(reader, range, interval, stream, count, token);
+        }
 
-            if (prerollPackets is not int required || reader is not IIndexedPrerollReader indexed) { return false; }
+        private bool HasSourceAudio(AacEncodingInterval interval) => interval.HasPackets &&
+            interval.Input.End.CompareTo(settings.Presentation.Start) > 0 &&
+            interval.Input.Start.CompareTo(settings.Presentation.End) < 0;
+
+        private bool TryExtendEnd(IIndexedPacketTimingReader reader, HlsCueRange range, AacEncodingInterval interval,
+            int stream, long count, CancellationToken token)
+        {
+            ContainerPacketTiming last = reader.GetPacketTiming(stream, count - 1, token);
+            if (last.PresentationTime is not MediaTimestamp pts || last.Duration is not MediaDuration duration)
+            {
+                return false;
+            }
+            TimeBase samples = new(1, settings.InputFormat.SampleRate);
+            long end = checked(pts.Rescale(samples, TimestampRounding.NearestEven).Value +
+                new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(samples, TimestampRounding.NearestEven).Value);
+            return end < interval.Input.End.Rescale(samples, TimestampRounding.NearestEven).Value &&
+                end < settings.Presentation.End.Rescale(samples, TimestampRounding.NearestEven).Value &&
+                range.ExtendEnd();
+        }
+
+        private bool TryExtendOpening(IIndexedPacketTimingReader reader, HlsCueRange range, AacEncodingInterval interval,
+            int stream, long count, CancellationToken token)
+        {
+            if (prerollPackets is not int required || reader is not IIndexedPrerollReader indexed)
+            {
+                return false;
+            }
             MediaTimestamp? first = reader.GetPacketTiming(stream, 0, token).PresentationTime;
             if (first.HasValue && (first.Value.CompareTo(settings.Presentation.Start) <= 0 ||
-                first.Value.CompareTo(interval.Input.End) >= 0)) { return false; }
+                first.Value.CompareTo(interval.Input.End) >= 0))
+            {
+                return false;
+            }
 
             // Local packet zero is not a decoder reset point unless this window includes the stream opening.
             ContainerSeekPoint? output = indexed.FindPrerollOutput(stream, interval.Input.Start, count, token);
