@@ -43,7 +43,7 @@ namespace Mediana.Codecs.H264
                     sliceReferences[index] = lists;
                     picture.CaptureReferences(header.FirstMacroblock, lists.L0, lists.L1);
                 }
-                if (picture.SliceMap is null && SupportsParallelReconstruction(slices, first, allocator))
+                if (picture.SliceMap is null && SupportsParallelReconstruction(slices, first))
                 {
                     recoveredPadding = DecodeInParallel(slices, sliceReferences, picture, order, allocator,
                         allowExtraTrailingData, cancellationToken);
@@ -73,8 +73,7 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private static bool SupportsParallelReconstruction(IReadOnlyList<H264SliceRegion> slices, H264SliceHeader first,
-            MediaBufferAllocator allocator)
+        private static bool SupportsParallelReconstruction(IReadOnlyList<H264SliceRegion> slices, H264SliceHeader first)
         {
             if (slices.Count < 2 || Environment.ProcessorCount < 2 || first.Structure != H264PictureStructure.Frame ||
                 first.Layout.MacroblockCount < MinimumParallelMacroblocks)
@@ -82,10 +81,9 @@ namespace Mediana.Codecs.H264
                 return false;
             }
             int rowSize = first.Sequence.WidthInMbs * (first.Layout.MacroblockAdaptiveFrameField ? 2 : 1);
-            bool allowCabac = !allocator.HasExplicitLimit;
             // Keep each MBAFF pair row with one worker, including its shared field flags.
-            return slices.All(slice => (allowCabac || !slice.Header.Picture.Cabac) &&
-                slice.Header.Kind is H264SliceKind.I or H264SliceKind.P or H264SliceKind.B &&
+            return slices.All(slice =>
+                (slice.Header.Kind is H264SliceKind.I or H264SliceKind.P or H264SliceKind.B) &&
                 slice.Header.FirstMacroblock % rowSize == 0);
         }
 
