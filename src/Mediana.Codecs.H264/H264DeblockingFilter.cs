@@ -18,6 +18,11 @@ namespace Mediana.Codecs.H264
         public static void Apply(Span<byte> pixels, int start, int stride, bool vertical, bool chroma,
             int segmentLength, ReadOnlySpan<byte> strengths, in H264DeblockingThresholds thresholds)
         {
+            if (!vertical && !chroma && segmentLength == 4 && H264DeblockingVector.TryApplyHorizontalLuma16(
+                pixels, start, stride, strengths, thresholds))
+            {
+                return;
+            }
             if (segmentLength >= 2 && Sse2.IsSupported)
             {
                 int size = 4 * segmentLength;

@@ -51,6 +51,35 @@ namespace Mediana.Tests
         [Fact]
         public void EdgeFilteringAllocatesNoHeapStorage() => H264DeblockingFilterTestInput.VerifyAllocation();
 
+        [Fact]
+        public void HorizontalLumaAvx2MatchesScalarForStrongAndNormalSegments()
+        {
+            if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            {
+                return;
+            }
+
+            const int stride = 32;
+            const int start = 4 * stride + 4;
+            H264DeblockingThresholds limits = new(255, 18, 13, 17, 25);
+            Random random = new(9142);
+            Span<byte> strengths = stackalloc byte[4];
+            for (int iteration = 0; iteration < 128; iteration++)
+            {
+                byte[] actual = new byte[stride * 12];
+                random.NextBytes(actual);
+                byte[] expected = (byte[])actual.Clone();
+                for (int index = 0; index < strengths.Length; index++)
+                {
+                    strengths[index] = (byte)random.Next(5);
+                }
+                strengths[iteration & 3] = 4;
+                H264DeblockingFilter.ApplyScalar<byte>(expected, start, stride, false, false, 4, strengths, limits, 255);
+                H264DeblockingFilter.Apply(actual, start, stride, false, false, 4, strengths, limits);
+                Assert.Equal(expected, actual);
+            }
+        }
+
         [Theory]
         [InlineData(10, false)]
         [InlineData(10, true)]
