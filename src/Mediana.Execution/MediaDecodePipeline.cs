@@ -82,45 +82,10 @@ namespace Mediana.Execution
             bool succeeded = false;
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
-                if (faulted)
-                {
-                    throw new InvalidOperationException("The decoding pipeline has failed and must be disposed.");
-                }
-                cancellationToken.ThrowIfCancellationRequested();
-                if (ended)
-                {
-                    succeeded = true;
-                    return null;
-                }
-                while (true)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    CodecOutput<TFrame> output = decoder.Receive(cancellationToken);
-                    switch (output.Status)
-                    {
-                        case CodecOutputStatus.Available:
-                            succeeded = true;
-                            return output.Value;
-                        case CodecOutputStatus.EndOfStream:
-                            if (!inputCompleted)
-                            {
-                                throw new InvalidOperationException("The decoder ended before its input was completed.");
-                            }
-                            ended = true;
-                            succeeded = true;
-                            return null;
-                        case CodecOutputStatus.InputRequired:
-                            if (inputCompleted)
-                            {
-                                throw new InvalidOperationException("The decoder requested input while draining.");
-                            }
-                            await SendNextPacketAsync(cancellationToken).ConfigureAwait(false);
-                            break;
-                        default:
-                            throw new InvalidOperationException("The decoder returned an invalid state.");
-                    }
-                }
+                ValidateRead(cancellationToken);
+                TFrame? frame = await ReadCoreAsync(cancellationToken).ConfigureAwait(false);
+                succeeded = true;
+                return frame;
             }
             finally
             {
@@ -135,6 +100,50 @@ namespace Mediana.Execution
                 finally
                 {
                     Volatile.Write(ref busy, 0);
+                }
+            }
+        }
+
+        private void ValidateRead(CancellationToken token)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (faulted)
+            {
+                throw new InvalidOperationException("The decoding pipeline has failed and must be disposed.");
+            }
+            token.ThrowIfCancellationRequested();
+        }
+
+        private async ValueTask<TFrame?> ReadCoreAsync(CancellationToken token)
+        {
+            if (ended)
+            {
+                return null;
+            }
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                CodecOutput<TFrame> output = decoder.Receive(token);
+                switch (output.Status)
+                {
+                    case CodecOutputStatus.Available:
+                        return output.Value;
+                    case CodecOutputStatus.EndOfStream:
+                        if (!inputCompleted)
+                        {
+                            throw new InvalidOperationException("The decoder ended before its input was completed.");
+                        }
+                        ended = true;
+                        return null;
+                    case CodecOutputStatus.InputRequired:
+                        if (inputCompleted)
+                        {
+                            throw new InvalidOperationException("The decoder requested input while draining.");
+                        }
+                        await SendNextPacketAsync(token).ConfigureAwait(false);
+                        break;
+                    default:
+                        throw new InvalidOperationException("The decoder returned an invalid state.");
                 }
             }
         }
