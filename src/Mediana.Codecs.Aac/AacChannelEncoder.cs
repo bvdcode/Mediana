@@ -9,6 +9,10 @@ namespace Mediana.Codecs.Aac
         {
             int total = 11;
             int previous = -1;
+            int groupEnd = Math.Min(bands.Length, bandsPerGroup);
+            int sectionLength = 0;
+            byte sectionBook = 0;
+            int escape = (1 << sectionBits) - 1;
             for (int band = 0; band < bands.Length; band++)
             {
                 AacBandQuantization current = bands[band];
@@ -16,32 +20,39 @@ namespace Mediana.Codecs.Aac
                 {
                     return int.MaxValue;
                 }
-                if (current.Book == 0)
+
+                if (sectionLength == 0)
                 {
-                    continue;
+                    sectionBook = current.Book;
+                    sectionLength = 1;
                 }
-                int difference = previous < 0 ? 0 : current.Scale - previous;
-                if (difference is < -60 or > 60)
+                else if (current.Book == sectionBook)
                 {
-                    return int.MaxValue;
+                    sectionLength++;
                 }
-                total += current.Bits + AacHuffmanEncoder.CountSymbol(0, difference + 60);
-                previous = current.Scale;
-            }
-            int escape = (1 << sectionBits) - 1;
-            for (int firstBand = 0; firstBand < bands.Length; firstBand += bandsPerGroup)
-            {
-                int groupEnd = Math.Min(bands.Length, firstBand + bandsPerGroup);
-                int start = firstBand;
-                while (start < groupEnd)
+                else
                 {
-                    int end = start + 1;
-                    while (end < groupEnd && bands[end].Book == bands[start].Book)
+                    total += SectionBits(sectionLength, sectionBits, escape);
+                    sectionBook = current.Book;
+                    sectionLength = 1;
+                }
+
+                if (current.Book != 0)
+                {
+                    int difference = previous < 0 ? 0 : current.Scale - previous;
+                    if (difference is < -60 or > 60)
                     {
-                        end++;
+                        return int.MaxValue;
                     }
-                    total += SectionBits(end - start, sectionBits, escape);
-                    start = end;
+                    total += current.Bits + AacHuffmanEncoder.CountSymbol(0, difference + 60);
+                    previous = current.Scale;
+                }
+
+                if (band + 1 == groupEnd)
+                {
+                    total += SectionBits(sectionLength, sectionBits, escape);
+                    sectionLength = 0;
+                    groupEnd = Math.Min(bands.Length, groupEnd + bandsPerGroup);
                 }
             }
             return total;
