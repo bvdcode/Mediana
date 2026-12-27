@@ -71,35 +71,52 @@ namespace Mediana
                 return null;
             }
             int source = stream.StreamIndex;
-            IndexedPacketRange range = new(0, container.GetPacketCount(source));
-            if (selection is MediaTimeRange interval)
+            IndexedPacketRange range;
+            try
             {
-                try
-                {
-                    range = await container.UseIndexedReaderAsync(reader => engine.PlanCopyRangeAsync(reader,
-                        stream, interval, PacketCopyAlignment.Exact, null, container.Allocator, token).AsTask()).ConfigureAwait(false);
-                }
-                catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
-                {
-                    options.WarningHandler?.Invoke($"Encoding stream {source}: {error.Message}");
-                    return null;
-                }
+                range = await ResolveCopyRangeAsync(stream, token).ConfigureAwait(false);
             }
-            if (output.Writer is Mp4WriterFactory)
+            catch (NotSupportedException error) when (MediaReadErrors.Classify(error) == MediaReadErrorKind.Unsupported)
             {
-                if (container.Reader is not IIndexedPacketTimingReader timing)
-                {
-                    return null;
-                }
-                string? restriction = Mp4WriterFactory.GetCopyRestriction(timing, source, range.FirstPacket,
-                    range.PacketCount, format, token);
-                if (restriction is not null)
-                {
-                    options.WarningHandler?.Invoke($"Encoding stream {source}: {restriction}");
-                    return null;
-                }
+                options.WarningHandler?.Invoke($"Encoding stream {source}: {error.Message}");
+                return null;
+            }
+            if (!ValidateMp4Copy(stream, format, range, token))
+            {
+                return null;
             }
             return new(source, index) { PlannedRange = range, OpeningFormat = format };
+        }
+
+        private async ValueTask<IndexedPacketRange> ResolveCopyRangeAsync(EncodedStreamInfo stream, CancellationToken token)
+        {
+            if (selection is not MediaTimeRange interval)
+            {
+                return new(0, container.GetPacketCount(stream.StreamIndex));
+            }
+            return await container.UseIndexedReaderAsync(reader => engine.PlanCopyRangeAsync(reader, stream, interval,
+                PacketCopyAlignment.Exact, null, container.Allocator, token).AsTask()).ConfigureAwait(false);
+        }
+
+        private bool ValidateMp4Copy(EncodedStreamInfo stream, VideoFormat? format, IndexedPacketRange range,
+            CancellationToken token)
+        {
+            if (output.Writer is not Mp4WriterFactory)
+            {
+                return true;
+            }
+            if (container.Reader is not IIndexedPacketTimingReader timing)
+            {
+                return false;
+            }
+            string? restriction = Mp4WriterFactory.GetCopyRestriction(timing, stream.StreamIndex, range.FirstPacket,
+                range.PacketCount, format, token);
+            if (restriction is null)
+            {
+                return true;
+            }
+            options.WarningHandler?.Invoke($"Encoding stream {stream.StreamIndex}: {restriction}");
+            return false;
         }
     }
 }
