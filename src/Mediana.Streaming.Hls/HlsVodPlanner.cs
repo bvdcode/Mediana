@@ -208,28 +208,46 @@ namespace Mediana.Streaming.Hls
             CancellationToken cancellationToken)
         {
             MediaEngineBuilder engine = new();
-            (HlsVideoWindow[] windows, EncodedStreamInfo outputVideo, HlsVodOptions preparedOptions) = HlsVideoPreparation.Prepare(
+            (HlsVideoWindow[] windows, EncodedStreamInfo outputVideo, options) = PrepareVideo(
                 reader, allocator, options, video, copies, videoReason, cue, engine, cancellationToken);
-            options = preparedOptions;
-            if (copies is null)
-            {
-                RequireTransport(outputVideo, allocator, options);
-            }
-
-            HlsEncodedAudioTrack? encodedAudio = null;
-            EncodedStreamInfo? outputAudio = audio;
-            HlsAacEncoding? encoding = HlsTrackPlanner.ResolveAudio(audio, allocator, options, out string? audioReason);
-            if (encoding is not null)
-            {
-                engine.AddAudioDecoder(encoding.Decoder);
-                encodedAudio = new(reader, encoding, cue?.Presentation ?? new(windows[0].Start, windows[^1].End), allocator, 1, 2);
-                outputAudio = encodedAudio.Definition.Stream;
-                RequireTransport(outputAudio, allocator, options);
-            }
+            (HlsEncodedAudioTrack? encodedAudio, EncodedStreamInfo? outputAudio, string? audioReason) = ConfigureAudio(
+                reader, allocator, options, audio, windows, cue, engine);
             HlsVodSegment[] segments = await HlsVodIndex.BuildAsync(reader, allocator, options, windows, copies,
                 encodedAudio is null ? audio : null, encodedAudio, cancellationToken, cue).ConfigureAwait(false);
             return new(reader, allocator, engine.Build(), options, segments, outputVideo, outputAudio, encodedAudio,
                 videoReason, audioReason, container);
+        }
+
+        private static (HlsVideoWindow[] Windows, EncodedStreamInfo OutputVideo, HlsVodOptions Options) PrepareVideo(
+            IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, HlsVodOptions options,
+            EncodedStreamInfo video, Mp4AvcSegment[]? copies, string? videoReason, HlsCueSelection? cue,
+            MediaEngineBuilder engine, CancellationToken cancellationToken)
+        {
+            (HlsVideoWindow[] windows, EncodedStreamInfo outputVideo, HlsVodOptions preparedOptions) = HlsVideoPreparation.Prepare(
+                reader, allocator, options, video, copies, videoReason, cue, engine, cancellationToken);
+            if (copies is null)
+            {
+                RequireTransport(outputVideo, allocator, preparedOptions);
+            }
+            return (windows, outputVideo, preparedOptions);
+        }
+
+        private static (HlsEncodedAudioTrack? Encoded, EncodedStreamInfo? Output, string? Reason) ConfigureAudio(
+            IIndexedPacketTimingReader reader, MediaBufferAllocator allocator, HlsVodOptions options,
+            EncodedStreamInfo? audio, HlsVideoWindow[] windows, HlsCueSelection? cue, MediaEngineBuilder engine)
+        {
+            HlsEncodedAudioTrack? encodedAudio = null;
+            EncodedStreamInfo? outputAudio = audio;
+            HlsAacEncoding? encoding = HlsTrackPlanner.ResolveAudio(audio, allocator, options, out string? audioReason);
+            if (encoding is null)
+            {
+                return (null, outputAudio, audioReason);
+            }
+            engine.AddAudioDecoder(encoding.Decoder);
+            encodedAudio = new(reader, encoding, cue?.Presentation ?? new(windows[0].Start, windows[^1].End), allocator, 1, 2);
+            outputAudio = encodedAudio.Definition.Stream;
+            RequireTransport(outputAudio, allocator, options);
+            return (encodedAudio, outputAudio, audioReason);
         }
 
         private static bool HasInnerKeyFrame(IIndexedPacketTimingReader reader, int stream, Mp4AvcSegment[] groups,
