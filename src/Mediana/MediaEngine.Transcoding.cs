@@ -75,14 +75,7 @@ namespace Mediana
             {
                 throw new NotSupportedException("Video encoding requires an indexed container reader.");
             }
-            if (options.StreamIndex is < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(options));
-            }
-            int streamIndex = options.StreamIndex ?? container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video)?.StreamIndex
-                ?? throw new NotSupportedException("The input contains no stream of the requested media kind.");
-            EncodedStreamInfo stream = container.Streams.Single(item => item.StreamIndex == streamIndex);
-            return (indexed, stream);
+            return (indexed, SelectVideoStream(container, options.StreamIndex));
         }
 
         private VideoEncodingRequest CreateVideoTranscodeRequest(VideoTranscodeOptions options, int streamIndex, string codecId) =>
@@ -91,6 +84,17 @@ namespace Mediana
                 BufferPreparedFrames = options.BufferPreparedFrames || options.ParallelVideoFrameCapacity.HasValue,
                 IndependentGroupFrameCapacity = options.ParallelVideoFrameCapacity
             };
+
+        private static EncodedStreamInfo SelectVideoStream(ContainerSession container, int? streamIndex)
+        {
+            if (streamIndex is < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(streamIndex));
+            }
+            return container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video &&
+                (streamIndex is null || stream.StreamIndex == streamIndex))
+                ?? throw new NotSupportedException("The input contains no matching video stream.");
+        }
 
         /// <summary>Decodes and prepares mono/stereo Float32 PCM for a registered encoder and muxer.
         /// Borrows source, destination and allocator; explicitly selected output channels use normalized downmix coefficients.</summary>

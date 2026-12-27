@@ -55,19 +55,13 @@ namespace Mediana
             }
         }
 
-        private EncodedStreamInfo SelectMovieVideo(ContainerSession container, MovieTranscodeOptions options) =>
-            container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video &&
-                (options.StreamIndex is null || stream.StreamIndex == options.StreamIndex))
-                ?? throw new NotSupportedException("The input contains no matching video stream.");
+        private static EncodedStreamInfo SelectMovieVideo(ContainerSession container, MovieTranscodeOptions options) =>
+            SelectVideoStream(container, options.StreamIndex);
 
         private List<MediaTrackRequest> CreateMovieTracks(ContainerSession container, EncodedStreamInfo video,
             string videoCodecId, string audioCodecId, MovieTranscodeOptions options)
         {
-            List<MediaTrackRequest> tracks = [new VideoEncodingRequest(video.StreamIndex, 0, FindOutput(videoEncoders, videoCodecId), options)
-            {
-                BufferPreparedFrames = options.BufferPreparedFrames || options.ParallelVideoFrameCapacity.HasValue,
-                IndependentGroupFrameCapacity = options.ParallelVideoFrameCapacity
-            }];
+            List<MediaTrackRequest> tracks = [CreateVideoTranscodeRequest(options, video.StreamIndex, videoCodecId)];
             if (!options.OmitAudio)
             {
                 foreach (EncodedStreamInfo audio in container.Streams.Where(stream => stream.Kind == MediaKind.Audio))
