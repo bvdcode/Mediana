@@ -71,15 +71,14 @@ namespace Mediana
                 request.WarningHandler?.Invoke($"Audio track {stream.StreamIndex}: assuming channel order {string.Join(", ", order)} for downmix.");
             }
             AudioEncodingPcm converter = new(first.Format, channels, order);
-            AudioFrame? opening = input.Resources.Own(converter.Apply(first, input.Allocator, token));
+            AudioFrame opening = input.Resources.Own(converter.Apply(first, input.Allocator, token));
             MediaTimestamp timestamp = opening.Timestamp ?? throw new NotSupportedException("Audio encoding requires known sample timestamps.");
             TimeBase clock = TimeBase.Common(timestamp.ReduceClock().TimeBase, new(1, opening.Format.SampleRate));
             IMediaEncoder<AudioFrame> encoder = input.Resources.Own(request.Encoder.Create(opening.Format, clock, input.Allocator, request.OutputStreamIndex));
-            long frames = 0;
-            long samples = 0;
-            IEncodedPacketSource source = new MediaEncodeSource<AudioFrame>(ReadPreparedAsync, encoder);
+            AudioTrackEncodingSource encoded = new(read, converter, input.Allocator, encoder, opening);
+            IEncodedPacketSource source = encoded;
             if (request.PacketSelection is MediaTimeRange packetSelection) { source = new PresentationPacketWindow(source, packetSelection); }
-            return new(source, () => new(stream.StreamIndex, encoder.Stream, frames, samples, 0, 0,
+            return new(source, () => new(stream.StreamIndex, encoder.Stream, encoded.Frames, encoded.Samples, 0, 0,
                 (encoder as IAudioEncoderTiming)?.PrimingSamples, (encoder as IAudioEncoderTiming)?.PaddingSamples))
             { HasCompleteEncodedAudio = request.PacketSelection is null };
 
@@ -92,22 +91,6 @@ namespace Mediana
                 return await Decoder().ReadAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            async ValueTask<AudioFrame?> ReadPreparedAsync(CancellationToken cancellationToken)
-            {
-                AudioFrame? result;
-                if (opening is not null) { result = opening; opening = null; }
-                else
-                {
-                    using AudioFrame? frame = await read(cancellationToken).ConfigureAwait(false);
-                    result = frame is null ? null : converter.Apply(frame, input.Allocator, cancellationToken);
-                }
-                if (result is not null)
-                {
-                    frames = checked(frames + 1);
-                    samples = checked(samples + result.SamplesPerChannel);
-                }
-                return result;
-            }
         }
     }
 }
