@@ -68,55 +68,8 @@ namespace Mediana.Execution
                 {
                     throw new NotSupportedException("Seeking requires codec restart inspection or codec and container preroll support.");
                 }
-                long before = indexed.Count;
-                while (true)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    ContainerSeekPoint? candidate = indexed.FindSeekPoint(target, before, cancellationToken);
-                    if (forward && candidate is null)
-                    {
-                        succeeded = true;
-                        return;
-                    }
-                    ContainerSeekPoint point = candidate
-                        ?? throw new NotSupportedException("No independently decodable packet is available for the requested seek.");
-                    if (point.StreamIndex != streamIndex || point.PacketIndex < 0 || point.PacketIndex >= before ||
-                        (point.PacketIndex != 0 && point.PresentationTime.CompareTo(target) > 0))
-                    {
-                        throw new InvalidDataException("The container returned an invalid seek candidate.");
-                    }
-                    // The decoder may have consumed later packets while reordering pictures.
-                    if (forward && point.PacketIndex <= indexed.NextPacketIndex)
-                    {
-                        succeeded = true;
-                        return;
-                    }
-                    CountPacketRead();
-                    using MediaPacket packet = await indexed.ReadPacketAtAsync(point.PacketIndex, cancellationToken).ConfigureAwait(false);
-                    if (packet.StreamIndex != streamIndex || packet.PresentationTime != point.PresentationTime)
-                    {
-                        throw new InvalidDataException("The seek packet differs from its container index.");
-                    }
-                    RandomAccessRecovery? recovery = InspectRestart(packet, cancellationToken, point.PacketIndex == 0);
-                    if (recovery.HasValue)
-                    {
-                        if (recovery.Value.RequiredPrerollPackets != 0)
-                        {
-                            throw new NotSupportedException("This codec restart requires decoder and container preroll support.");
-                        }
-                        cancellationToken.ThrowIfCancellationRequested();
-                        decoder.Reset();
-                        pendingPacket?.Dispose();
-                        pendingPacket = null;
-                        pendingPacket = packet.Retain();
-                        indexed.Reposition(point.PacketIndex + 1);
-                        inputCompleted = false;
-                        ended = false;
-                        succeeded = true;
-                        return;
-                    }
-                    before = point.PacketIndex;
-                }
+                await SeekWithRandomAccessAsync(indexed, target, forward, cancellationToken).ConfigureAwait(false);
+                succeeded = true;
             }
             finally
             {
