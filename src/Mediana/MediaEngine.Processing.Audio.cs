@@ -35,7 +35,8 @@ namespace Mediana
             (Func<CancellationToken, ValueTask<AudioFrame?>> readDecoded,
                 Func<MediaTimestamp, CancellationToken, ValueTask> seekDecoded) = CreateAudioDecoder(stream, input);
             Func<CancellationToken, ValueTask<AudioFrame?>> read = request.GapFill is AudioGapFillOptions gapFill
-                ? await CreateGapFilledReaderAsync(gapFill, input, stream, selection, readDecoded, seekDecoded, token).ConfigureAwait(false)
+                ? await CreateGapFilledReaderAsync(gapFill, input, stream, selection, readDecoded, seekDecoded, token,
+                    nameof(request)).ConfigureAwait(false)
                 : await CreateSelectedReaderAsync(input, selection, readDecoded, seekDecoded, token).ConfigureAwait(false);
             AudioFrame first = await read(token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The selected audio interval contains no samples.");
@@ -67,10 +68,10 @@ namespace Mediana
         private static async ValueTask<Func<CancellationToken, ValueTask<AudioFrame?>>> CreateGapFilledReaderAsync(
             AudioGapFillOptions gapFill, MediaTrackInput input, EncodedStreamInfo stream, MediaTimeRange? selection,
             Func<CancellationToken, ValueTask<AudioFrame?>> readDecoded,
-            Func<MediaTimestamp, CancellationToken, ValueTask> seekDecoded, CancellationToken token)
+            Func<MediaTimestamp, CancellationToken, ValueTask> seekDecoded, CancellationToken token, string parameterName)
         {
             MediaTimeRange window = input.Selection ?? selection
-                ?? throw new ArgumentException("Audio gap filling requires a finite presentation interval.", nameof(input));
+                ?? throw new ArgumentException("Audio gap filling requires a finite presentation interval.", parameterName);
             MediaTimeRange available = selection ?? window;
             if (gapFill.SourcePresentation is MediaTimeRange sourcePresentation)
             {
