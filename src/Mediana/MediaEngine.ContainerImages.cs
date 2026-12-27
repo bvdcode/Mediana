@@ -21,6 +21,19 @@ namespace Mediana
             ArgumentNullException.ThrowIfNull(session);
             ArgumentNullException.ThrowIfNull(options);
             options.Validate();
+            (ContainerImageCandidate Candidate, string DecoderId)? selected = await FindContainerImageCandidateAsync(
+                session, options, cancellationToken).ConfigureAwait(false);
+            if (selected is null)
+            {
+                return null;
+            }
+            return await ReadSelectedContainerImageAsync(session, selected.Value.Candidate, selected.Value.DecoderId,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        private async ValueTask<(ContainerImageCandidate Candidate, string DecoderId)?> FindContainerImageCandidateAsync(
+            ContainerSession session, ContainerImageSearchOptions options, CancellationToken cancellationToken)
+        {
             int probeLength = GetImageProbeLength(options.Image, cancellationToken);
             session.ValidateActive();
             (ContainerImageCandidate Candidate, string DecoderId)? selected = null;
@@ -66,11 +79,12 @@ namespace Mediana
                 prefix?.Dispose();
             }
             cancellationToken.ThrowIfCancellationRequested();
-            if (selected is null)
-            {
-                return null;
-            }
-            ContainerImageCandidate image = selected.Value.Candidate;
+            return selected;
+        }
+
+        private static async ValueTask<ContainerImage> ReadSelectedContainerImageAsync(ContainerSession session,
+            ContainerImageCandidate image, string decoderId, CancellationToken cancellationToken)
+        {
             MediaBuffer data = await image.ReadAsync(session, cancellationToken).ConfigureAwait(false);
             bool transferred = false;
             try
@@ -80,7 +94,7 @@ namespace Mediana
                 {
                     throw new InvalidDataException("Container image bytes differ from their declared extent.");
                 }
-                ContainerImage result = new(image.Source, image.Index, selected.Value.DecoderId, data);
+                ContainerImage result = new(image.Source, image.Index, decoderId, data);
                 transferred = true;
                 return result;
             }
