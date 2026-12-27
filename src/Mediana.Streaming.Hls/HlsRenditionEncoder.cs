@@ -59,36 +59,16 @@ namespace Mediana.Streaming.Hls
                     {
                         current = null;
                         cancellationToken.ThrowIfCancellationRequested();
-                        using VideoFrame prepared = preparation.Apply(frame, cancellationToken);
-                        foreach (HlsVideoRendition rendition in video)
-                        {
-                            await rendition.WriteAsync(prepared, cancellationToken).ConfigureAwait(false);
-                        }
-                        if (options.SeparateAudio)
-                        {
-                            await audio!.WriteBeforeAsync(frame.Timestamp, destinations, cancellationToken).ConfigureAwait(false);
-                        }
-                        else if (audio is not null)
-                        {
-                            await InterleaveAsync(video, audio, destinations, false, cancellationToken).ConfigureAwait(false);
-                        }
+                        await WriteFrameAsync(frame, preparation, video, audio, destinations, options.SeparateAudio,
+                            cancellationToken).ConfigureAwait(false);
                         count = checked(count + 1);
                         processed.Add(frame.Duration);
                         progress?.Invoke(new(count, processed.Duration, BytesWritten(), false));
                     }
                     current = await presentation.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
                 } while (current is not null);
-                foreach (HlsVideoRendition rendition in video) { await rendition.CompleteInputAsync(cancellationToken).ConfigureAwait(false); }
-                if (audio is not null)
-                {
-                    if (!options.SeparateAudio)
-                    {
-                        await InterleaveAsync(video, audio, destinations, true, cancellationToken).ConfigureAwait(false);
-                    }
-                    await audio.WriteBeforeAsync(null, destinations, cancellationToken).ConfigureAwait(false);
-                }
-                foreach (HlsVideoRendition rendition in video) { await rendition.Writer.CompleteAsync(cancellationToken).ConfigureAwait(false); }
-                foreach (HlsAudioOutput rendition in audioOutputs) { await rendition.Writer.CompleteAsync(cancellationToken).ConfigureAwait(false); }
+                await CompleteRenditionsAsync(video, audio, audioOutputs, destinations, options.SeparateAudio,
+                    cancellationToken).ConfigureAwait(false);
                 HlsPackagePlaylists.ValidateAlignment(video);
                 await HlsPackagePlaylists.WriteAsync(output, video, audioOutputs, audioProfiles, cancellationToken).ConfigureAwait(false);
                 long bytes = BytesWritten();
@@ -109,6 +89,51 @@ namespace Mediana.Streaming.Hls
                 token.ThrowIfCancellationRequested();
                 if (!await input.MoveNextAsync().ConfigureAwait(false)) { return null; }
                 return input.Current;
+            }
+        }
+
+        private static async ValueTask WriteFrameAsync(VideoFrame frame, VideoPreparationSequence preparation,
+            IReadOnlyList<HlsVideoRendition> video, HlsAudioSource? audio, IContainerWriter[] destinations,
+            bool separateAudio, CancellationToken token)
+        {
+            using VideoFrame prepared = preparation.Apply(frame, token);
+            foreach (HlsVideoRendition rendition in video)
+            {
+                await rendition.WriteAsync(prepared, token).ConfigureAwait(false);
+            }
+            if (separateAudio)
+            {
+                await audio!.WriteBeforeAsync(frame.Timestamp, destinations, token).ConfigureAwait(false);
+            }
+            else if (audio is not null)
+            {
+                await InterleaveAsync(video, audio, destinations, false, token).ConfigureAwait(false);
+            }
+        }
+
+        private static async ValueTask CompleteRenditionsAsync(IReadOnlyList<HlsVideoRendition> video,
+            HlsAudioSource? audio, IReadOnlyList<HlsAudioOutput> audioOutputs, IContainerWriter[] destinations,
+            bool separateAudio, CancellationToken token)
+        {
+            foreach (HlsVideoRendition rendition in video)
+            {
+                await rendition.CompleteInputAsync(token).ConfigureAwait(false);
+            }
+            if (audio is not null)
+            {
+                if (!separateAudio)
+                {
+                    await InterleaveAsync(video, audio, destinations, true, token).ConfigureAwait(false);
+                }
+                await audio.WriteBeforeAsync(null, destinations, token).ConfigureAwait(false);
+            }
+            foreach (HlsVideoRendition rendition in video)
+            {
+                await rendition.Writer.CompleteAsync(token).ConfigureAwait(false);
+            }
+            foreach (HlsAudioOutput rendition in audioOutputs)
+            {
+                await rendition.Writer.CompleteAsync(token).ConfigureAwait(false);
             }
         }
 
@@ -157,7 +182,7 @@ namespace Mediana.Streaming.Hls
                 : video.Select(rendition => (IContainerWriter)rendition.Writer).ToArray();
         }
 
-        private static async ValueTask InterleaveAsync(List<HlsVideoRendition> video, HlsAudioSource audio,
+        private static async ValueTask InterleaveAsync(IReadOnlyList<HlsVideoRendition> video, HlsAudioSource audio,
             IContainerWriter[] destinations, bool draining, CancellationToken token)
         {
             while (true)
