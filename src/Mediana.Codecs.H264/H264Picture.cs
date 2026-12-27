@@ -56,38 +56,31 @@ namespace Mediana.Codecs.H264
             };
             Sequence = sequence;
             Structure = structure;
-            Layout = new H264PictureLayout(sequence, structure);
+            H264PictureGeometry geometry = new(sequence, structure);
+            Layout = geometry.Layout;
             motionComponentBytes = compactMotion && !Layout.MacroblockAdaptiveFrameField ? sizeof(short) : sizeof(int);
             LumaQuantizer = new H264Quantizer(sequence.LumaBitDepth);
             ChromaQuantizer = new H264Quantizer(sequence.DecodedChromaBitDepth);
-            SampleBytes = sequence.LumaBitDepth <= 8 ? 1 : 2;
-            MaximumSample = (1 << sequence.LumaBitDepth) - 1;
+            SampleBytes = geometry.SampleBytes;
+            MaximumSample = geometry.MaximumSample;
             AlphaBitDepth = alphaBitDepth;
-            Width = sequence.CodedWidth;
-            Height = sequence.CodedHeight / (Layout.IsField ? 2 : 1);
-            int lumaSamples = checked(Width * Height);
-            int lumaBytes = checked(lumaSamples * SampleBytes);
-            ChromaVerticalScale = sequence.ChromaFormat switch
-            {
-                1 => 2,
-                0 or 2 or 3 => 1,
-                _ => throw new NotSupportedException("The H.264 picture has an unsupported chroma layout.")
-            };
-            ChromaHorizontalScale = HasSubsampledChroma ? 2 : 1;
-            ChromaMacroblockHeight = sequence.ChromaArrayType != 0 ? 16 / ChromaVerticalScale : 0;
-            ChromaMacroblockSamples = 16 / ChromaHorizontalScale * ChromaMacroblockHeight;
-            MacroblockSamples = 256 + 2 * ChromaMacroblockSamples;
-            LumaMacroblockBytes = 256 * SampleBytes;
-            ChromaMacroblockBytes = ChromaMacroblockSamples * SampleBytes;
-            MacroblockBytes = MacroblockSamples * SampleBytes;
-            int chromaBytes = HasChroma ? lumaBytes / (ChromaHorizontalScale * ChromaVerticalScale) : 0;
-            if (!borrowedLuma.IsEmpty && (chromaBytes != 0 || borrowedLuma.Length != lumaBytes || alphaBitDepth != 0))
+            Width = geometry.Width;
+            Height = geometry.Height;
+            ChromaVerticalScale = geometry.ChromaVerticalScale;
+            ChromaHorizontalScale = geometry.ChromaHorizontalScale;
+            ChromaMacroblockHeight = geometry.ChromaMacroblockHeight;
+            ChromaMacroblockSamples = geometry.ChromaMacroblockSamples;
+            MacroblockSamples = geometry.MacroblockSamples;
+            LumaMacroblockBytes = geometry.LumaMacroblockBytes;
+            ChromaMacroblockBytes = geometry.ChromaMacroblockBytes;
+            MacroblockBytes = geometry.MacroblockBytes;
+            lumaBlocks = geometry.LumaBlocks;
+            chromaBlocks = geometry.ChromaBlocks;
+            macroblocks = geometry.Macroblocks;
+            if (!borrowedLuma.IsEmpty && (geometry.ChromaBytes != 0 || borrowedLuma.Length != geometry.LumaBytes || alphaBitDepth != 0))
             {
                 throw new ArgumentException("Borrowed H.264 luma requires a matching monochrome picture.", nameof(borrowedLuma));
             }
-            lumaBlocks = lumaSamples / 16;
-            chromaBlocks = chromaBytes / (16 * SampleBytes);
-            macroblocks = lumaSamples / 256;
             modesOffset = packedResiduals ? checked(macroblocks * sizeof(uint)) : checked(lumaBlocks + chromaBlocks * 2);
             int metadataBytes = checked(modesOffset + lumaBlocks * (1 + MotionBytesPerBlock * referenceLists) + macroblocks * 2);
             int fieldPairBytes = Layout.MacroblockAdaptiveFrameField ? macroblocks / 2 : 0;
@@ -105,14 +98,14 @@ namespace Mediana.Codecs.H264
                 }
                 else if (allocatePixels)
                 {
-                    int storedChromaBytes = sequence.SeparateColourPlane ? lumaBytes : chromaBytes;
-                    int colorBytes = checked(lumaBytes + storedChromaBytes * 2);
-                    int alphaBytes = checked(lumaSamples * ((alphaBitDepth + 7) / 8));
+                    int storedChromaBytes = sequence.SeparateColourPlane ? geometry.LumaBytes : geometry.ChromaBytes;
+                    int colorBytes = checked(geometry.LumaBytes + storedChromaBytes * 2);
+                    int alphaBytes = checked(geometry.LumaSamples * ((alphaBitDepth + 7) / 8));
                     writablePixels = allocator.Allocate(checked(colorBytes + alphaBytes));
                     Memory<byte> pixels = writablePixels.Memory;
-                    lumaPixels = pixels[..lumaBytes];
-                    firstChromaPixels = pixels.Slice(lumaBytes, storedChromaBytes);
-                    secondChromaPixels = pixels.Slice(lumaBytes + storedChromaBytes, storedChromaBytes);
+                    lumaPixels = pixels[..geometry.LumaBytes];
+                    firstChromaPixels = pixels.Slice(geometry.LumaBytes, storedChromaBytes);
+                    secondChromaPixels = pixels.Slice(geometry.LumaBytes + storedChromaBytes, storedChromaBytes);
                     alphaPixels = pixels[colorBytes..];
                 }
                 complete = true;
