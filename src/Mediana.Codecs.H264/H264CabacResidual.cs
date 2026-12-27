@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
+
 namespace Mediana.Codecs.H264
 {
     /// <summary>Reads frame and field transform coefficients in scan order under H.264 clause 7.3.5.3.3.</summary>
@@ -110,16 +112,33 @@ namespace Mediana.Codecs.H264
             scoped Span<int> coefficients, out H264ResidualSymmetry symmetry, out int dcLevel, bool field = false, int bitDepth = 8) =>
             reader.ReadPreparedBlock(ref bits, qp, coefficients, out symmetry, out dcLevel, field, bitDepth);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int ReadProgressiveBlock(ref H264BitReader bits, H264CabacReader reader,
             H264ResidualCategory category, int context, scoped Span<int> coefficients, int bitDepth)
         {
-            (int count, int significant, int last, int level, int continuation) = FrameContexts(category, coefficients.Length);
-            if (count != coefficients.Length || count is not (4 or 15 or 16) || (uint)context > 3)
+            if ((uint)context > 3)
             {
                 throw new ArgumentException("The coefficient count or context does not match the progressive CABAC block category.");
             }
-            return reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
-                significant, last, level, continuation, coefficients, bitDepth);
+            return category switch
+            {
+                H264ResidualCategory.Intra16LumaDc when coefficients.Length == 16 =>
+                    reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
+                        significant: 105, last: 166, level: 227, continuation: 4, coefficients, bitDepth),
+                H264ResidualCategory.Intra16LumaAc when coefficients.Length == 15 =>
+                    reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
+                        significant: 120, last: 181, level: 237, continuation: 4, coefficients, bitDepth),
+                H264ResidualCategory.Luma4x4 when coefficients.Length == 16 =>
+                    reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
+                        significant: 134, last: 195, level: 247, continuation: 4, coefficients, bitDepth),
+                H264ResidualCategory.ChromaDc when coefficients.Length == 4 =>
+                    reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
+                        significant: 149, last: 210, level: 257, continuation: 3, coefficients, bitDepth),
+                H264ResidualCategory.ChromaAc when coefficients.Length == 15 =>
+                    reader.ReadLinearBlock(ref bits, 85 + (int)category * 4 + context,
+                        significant: 152, last: 213, level: 266, continuation: 4, coefficients, bitDepth),
+                _ => throw new ArgumentException("The coefficient count or context does not match the progressive CABAC block category.")
+            };
         }
 
         private static (int Count, int Significant, int Last, int Level, int ContinuationLimit) FrameContexts(
