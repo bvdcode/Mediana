@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Mediana.Codecs.H264
@@ -76,6 +77,7 @@ namespace Mediana.Codecs.H264
                 new H264StoredMotion(state[lumaBlocks..], lumaBlocks, motionComponentBytes == sizeof(int)));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private H264MotionSample ReadMotion(ReadOnlySpan<byte> motion, ReadOnlySpan<byte> modes, int index)
         {
             byte mode = index < 0 ? byte.MaxValue : modes[index];
