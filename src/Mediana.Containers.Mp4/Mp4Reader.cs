@@ -117,7 +117,7 @@ namespace Mediana.Containers.Mp4
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
             Mp4ParseBudget budget = new(options, cancellationToken);
-            using Mp4FileLayout layout = await Mp4FileLayout.ReadAsync(source, allocator,
+            using Mp4FileLayout layout = await Mp4FileScanner.ReadAsync(source, allocator,
                 options, budget, cancellationToken).ConfigureAwait(false);
             DateTimeKind calendarKind = DateTimeKind.Unspecified;
             if (layout.MajorBrand is not null && !layout.QuickTimeCompatible)
