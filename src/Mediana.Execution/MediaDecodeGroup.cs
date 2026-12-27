@@ -80,34 +80,12 @@ namespace Mediana.Execution
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    int active = 0;
-                    for (int attempt = 0; attempt < tracks.Length; attempt++)
+                    (DecodedMediaFrame? frame, bool complete) = ReceiveOutputs(cancellationToken);
+                    if (frame is not null)
                     {
-                        int index = nextTrack;
-                        nextTrack = (nextTrack + 1) % tracks.Length;
-                        if (ended[index])
-                        {
-                            continue;
-                        }
-                        CodecOutput<DecodedMediaFrame> output = tracks[index].Receive(cancellationToken);
-                        switch (output.Status)
-                        {
-                            case CodecOutputStatus.Available:
-                                return output.Value;
-                            case CodecOutputStatus.EndOfStream when inputCompleted:
-                                ended[index] = true;
-                                break;
-                            case CodecOutputStatus.InputRequired when !inputCompleted:
-                                active++;
-                                break;
-                            default:
-                                throw new InvalidOperationException("The decoder returned an invalid state for the demux input lifetime.");
-                        }
+                        return frame;
                     }
-                    if (inputCompleted && active == 0)
-                    {
-                        return null;
-                    }
+                    if (complete) { return null; }
                     using MediaPacket? packet = await reader.ReadPacketAsync(cancellationToken).ConfigureAwait(false);
                     if (packet is null)
                     {
@@ -117,14 +95,7 @@ namespace Mediana.Execution
                         }
                         inputCompleted = true;
                     }
-                    else if (byStream.TryGetValue(packet.StreamIndex, out MediaDecodeTrack? selected))
-                    {
-                        using MediaPacket? timed = PreparePacket(packet, cancellationToken);
-                        if (selected.Send(timed ?? packet, cancellationToken) != CodecInputStatus.Accepted)
-                        {
-                            throw new InvalidOperationException("The decoder refused input after requesting it.");
-                        }
-                    }
+                    else { SendPacket(packet, cancellationToken); }
                 }
             }
             catch (Exception error)
@@ -167,6 +138,48 @@ namespace Mediana.Execution
             packetPositions[packet.StreamIndex] = checked(position + 1);
             MediaDuration? duration = presentationTiming.GetPresentationDuration(packet.StreamIndex, position, cancellationToken);
             return packet.Duration == duration ? null : PacketPresentationTiming.Apply(packet.Retain(), duration);
+        }
+
+        private (DecodedMediaFrame? Frame, bool Complete) ReceiveOutputs(CancellationToken cancellationToken)
+        {
+            int active = 0;
+            for (int attempt = 0; attempt < tracks.Length; attempt++)
+            {
+                int index = nextTrack;
+                nextTrack = (nextTrack + 1) % tracks.Length;
+                if (ended[index])
+                {
+                    continue;
+                }
+                CodecOutput<DecodedMediaFrame> output = tracks[index].Receive(cancellationToken);
+                switch (output.Status)
+                {
+                    case CodecOutputStatus.Available:
+                        return (output.Value, false);
+                    case CodecOutputStatus.EndOfStream when inputCompleted:
+                        ended[index] = true;
+                        break;
+                    case CodecOutputStatus.InputRequired when !inputCompleted:
+                        active++;
+                        break;
+                    default:
+                        throw new InvalidOperationException("The decoder returned an invalid state for the demux input lifetime.");
+                }
+            }
+            return (null, inputCompleted && active == 0);
+        }
+
+        private void SendPacket(MediaPacket packet, CancellationToken cancellationToken)
+        {
+            if (!byStream.TryGetValue(packet.StreamIndex, out MediaDecodeTrack? selected))
+            {
+                return;
+            }
+            using MediaPacket? timed = PreparePacket(packet, cancellationToken);
+            if (selected.Send(timed ?? packet, cancellationToken) != CodecInputStatus.Accepted)
+            {
+                throw new InvalidOperationException("The decoder refused input after requesting it.");
+            }
         }
 
         private void ReleaseTracks() => MediaResourceCleanup.DisposeAll(tracks);
