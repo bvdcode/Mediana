@@ -22,23 +22,6 @@ namespace Mediana.Codecs.H264
                 }
                 return;
             }
-            if (size == 16 && Vector128.IsHardwareAccelerated)
-            {
-                ref int residualReference = ref MemoryMarshal.GetReference(residual);
-                for (int row = 0; row < 16; row++)
-                {
-                    int offset = row * size;
-                    Span<byte> destination = pixels[(row * stride)..];
-                    ReadOnlySpan<byte> rowPrediction = prediction[(row * predictionStride)..];
-                    Write8Row(rowPrediction,
-                        Vector128.LoadUnsafe(ref residualReference, (nuint)offset),
-                        Vector128.LoadUnsafe(ref residualReference, (nuint)(offset + 4)), destination);
-                    Write8Row(rowPrediction[8..],
-                        Vector128.LoadUnsafe(ref residualReference, (nuint)(offset + 8)),
-                        Vector128.LoadUnsafe(ref residualReference, (nuint)(offset + 12)), destination[8..]);
-                }
-                return;
-            }
             if (Vector128.IsHardwareAccelerated)
             {
                 for (int row = 0; row < size; row++)

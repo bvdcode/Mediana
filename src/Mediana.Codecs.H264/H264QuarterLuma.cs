@@ -19,16 +19,7 @@ namespace Mediana.Codecs.H264
             {
                 token.ThrowIfCancellationRequested();
                 int destination = y / Scale * (width / Scale);
-                int x = 0;
-                if (Avx2.IsSupported)
-                {
-                    for (; x <= width - Vector256<byte>.Count; x += Vector256<byte>.Count)
-                    {
-                        ulong reduced = AverageEightGroups(samples, y * width + x, width);
-                        Unsafe.WriteUnaligned(ref output[destination + x / Scale], reduced);
-                    }
-                }
-                for (; x < width; x += 16)
+                for (int x = 0; x < width; x += 16)
                 {
                     uint row = AverageFourGroups(samples, y * width + x, width);
                     Unsafe.WriteUnaligned(ref output[destination + x / Scale], row);
@@ -50,17 +41,6 @@ namespace Mediana.Codecs.H264
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static ulong AverageEightGroups(ReadOnlySpan<byte> samples, int offset, int stride)
-        {
-            Vector256<uint> sum = SumGroupsOfFour(Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)offset))
-                + SumGroupsOfFour(Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)(offset + stride)))
-                + SumGroupsOfFour(Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)(offset + 2 * stride)))
-                + SumGroupsOfFour(Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)(offset + 3 * stride)));
-            Vector256<ushort> words = Vector256.Narrow((sum + Vector256.Create(8u)) >> 4, Vector256<uint>.Zero);
-            return Vector128.Narrow(words.GetLower(), Vector128<ushort>.Zero).AsUInt64().ToScalar();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vector128<uint> SumGroups(ReadOnlySpan<byte> samples, int offset)
         {
             Vector128<byte> row = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)offset);
@@ -78,13 +58,6 @@ namespace Mediana.Codecs.H264
             Vector128<ushort> pairsOfBytes = row.AsUInt16();
             Vector128<uint> pairsOfSums = ((pairsOfBytes & Vector128.Create((ushort)255)) + (pairsOfBytes >> 8)).AsUInt32();
             return (pairsOfSums & Vector128.Create(65535u)) + (pairsOfSums >> 16);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<uint> SumGroupsOfFour(Vector256<byte> row)
-        {
-            Vector256<short> pairs = Avx2.MultiplyAddAdjacent(row, Vector256<sbyte>.One);
-            return Avx2.MultiplyAddAdjacent(pairs, Vector256<short>.One).AsUInt32();
         }
     }
 }

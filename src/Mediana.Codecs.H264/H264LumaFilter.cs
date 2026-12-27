@@ -24,15 +24,6 @@ namespace Mediana.Codecs.H264
             SumWide(samples, start, stride, true);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Vector256<short> Sum16(ReadOnlySpan<byte> samples, int start, int stride)
-        {
-            Vector256<short> outer = ReadSamples16(samples, start) + ReadSamples16(samples, start + 5 * stride);
-            Vector256<short> middle = ReadSamples16(samples, start + stride) + ReadSamples16(samples, start + 4 * stride);
-            Vector256<short> inner = ReadSamples16(samples, start + 2 * stride) + ReadSamples16(samples, start + 3 * stride);
-            return outer - middle * Vector256.Create((short)5) + inner * Vector256.Create((short)20);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static Vector128<short> SumWide(ReadOnlySpan<byte> samples, int start, int stride, bool four)
         {
             Vector128<short> outer = ReadSamples(samples, start, four) + ReadSamples(samples, start + 5 * stride, four);
@@ -153,13 +144,6 @@ namespace Mediana.Codecs.H264
                 value = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref MemoryMarshal.GetReference(samples), start))).AsByte();
             }
             return Vector128.WidenLower(value).AsInt16();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<short> ReadSamples16(ReadOnlySpan<byte> samples, int start)
-        {
-            Vector128<byte> value = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)start);
-            return Vector256.Create(Vector128.WidenLower(value).AsInt16(), Vector128.WidenUpper(value).AsInt16());
         }
 
         private static Vector128<int> Read4(ReadOnlySpan<int> horizontal, int start) =>

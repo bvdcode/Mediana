@@ -29,16 +29,5 @@ namespace Mediana.Codecs.H264
             Vector128<byte> difference = (left ^ right) & Vector128.Create((byte)254);
             return (left | right) - Vector128.ShiftRightLogical(difference.AsUInt16(), 1).AsByte();
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static Vector256<byte> Rounded(Vector256<byte> left, Vector256<byte> right)
-        {
-            if (Avx2.IsSupported)
-            {
-                return Avx2.Average(left, right);
-            }
-            Vector256<byte> difference = (left ^ right) & Vector256.Create((byte)254);
-            return (left | right) - Vector256.ShiftRightLogical(difference.AsUInt16(), 1).AsByte();
-        }
     }
 }

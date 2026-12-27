@@ -60,7 +60,7 @@ namespace Mediana.Execution
                 await InspectOriginAsync(indexed, cancellationToken).ConfigureAwait(false);
                 if (decoder is IPacketPrerollDecoder preroll && indexed.SupportsPreroll)
                 {
-                    await SeekWithPrerollAsync(indexed, preroll, target, forward, cancellationToken).ConfigureAwait(false);
+                    await SeekWithPrerollAsync(indexed, preroll, target, cancellationToken).ConfigureAwait(false);
                     succeeded = true;
                     return;
                 }

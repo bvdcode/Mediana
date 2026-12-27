@@ -2,9 +2,7 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.InteropServices;
-using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
 {
@@ -21,11 +19,6 @@ namespace Mediana.Codecs.H264
             ref byte verticalSamples = ref MemoryMarshal.GetReference(vertical);
             ref byte centerSamples = ref MemoryMarshal.GetReference(center);
             bool averaged = !center.IsEmpty;
-            if (Avx2.IsSupported)
-            {
-                return DifferenceAvx2(source, ref horizontalSamples, horizontalStride, ref verticalSamples, verticalStride,
-                    ref centerSamples, centerStride, averaged, cutoff);
-            }
             Vector128<ushort> left = Vector128<ushort>.Zero;
             Vector128<ushort> right = Vector128<ushort>.Zero;
             Vector128<ushort> above = Vector128<ushort>.Zero;
@@ -69,55 +62,5 @@ namespace Mediana.Codecs.H264
             return (BlockDifference.Total(left), BlockDifference.Total(right),
                 BlockDifference.Total(above), BlockDifference.Total(below));
         }
-
-        private static (int Left, int Right, int Above, int Below) DifferenceAvx2(ReadOnlySpan<byte> source,
-            ref byte horizontalSamples, int horizontalStride, ref byte verticalSamples, int verticalStride,
-            ref byte centerSamples, int centerStride, bool averaged, int cutoff)
-        {
-            Vector256<ushort> left = Vector256<ushort>.Zero;
-            Vector256<ushort> right = Vector256<ushort>.Zero;
-            Vector256<ushort> above = Vector256<ushort>.Zero;
-            Vector256<ushort> below = Vector256<ushort>.Zero;
-            Vector128<byte> upperRow = Vector128.LoadUnsafe(ref verticalSamples);
-            for (int row = 0; row < Block; row += 2)
-            {
-                Vector256<byte> input = Pair(ref MemoryMarshal.GetReference(source), row * Block);
-                int horizontalOffset = row * horizontalStride;
-                Vector256<byte> leftRow = Pair(ref horizontalSamples, horizontalOffset);
-                Vector256<byte> rightRow = Pair(ref horizontalSamples, horizontalOffset + 1);
-                Vector128<byte> lowerRow = Vector128.LoadUnsafe(ref verticalSamples, (nuint)((row + 1) * verticalStride));
-                Vector256<byte> lowerRows = Vector256.Create(lowerRow,
-                    Vector128.LoadUnsafe(ref verticalSamples, (nuint)((row + 2) * verticalStride)));
-                Vector256<byte> upperRows = Vector256.Create(upperRow, lowerRow);
-                if (averaged)
-                {
-                    Vector256<byte> middle = Pair(ref centerSamples, row * centerStride);
-                    left += BlockDifference.Accumulate32(input, H264SampleAverage.Rounded(leftRow, middle));
-                    right += BlockDifference.Accumulate32(input, H264SampleAverage.Rounded(rightRow, middle));
-                    above += BlockDifference.Accumulate32(input, H264SampleAverage.Rounded(upperRows, middle));
-                    below += BlockDifference.Accumulate32(input, H264SampleAverage.Rounded(lowerRows, middle));
-                }
-                else
-                {
-                    left += BlockDifference.Accumulate32(input, leftRow);
-                    right += BlockDifference.Accumulate32(input, rightRow);
-                    above += BlockDifference.Accumulate32(input, upperRows);
-                    below += BlockDifference.Accumulate32(input, lowerRows);
-                }
-                upperRow = lowerRows.GetUpper();
-                if ((row & 3) == 2 && BlockDifference.Total(left) > cutoff && BlockDifference.Total(right) > cutoff
-                    && BlockDifference.Total(above) > cutoff && BlockDifference.Total(below) > cutoff)
-                {
-                    break;
-                }
-            }
-            return (BlockDifference.Total(left), BlockDifference.Total(right),
-                BlockDifference.Total(above), BlockDifference.Total(below));
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<byte> Pair(ref byte source, int offset) =>
-            Vector256.Create(Vector128.LoadUnsafe(ref source, (nuint)offset),
-                Vector128.LoadUnsafe(ref source, (nuint)(offset + Block)));
     }
 }

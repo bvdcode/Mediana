@@ -55,8 +55,7 @@ namespace Mediana.Tests
                     }
                     if (number == 13)
                     {
-                        Assert.True(source.Reads.Sum(read => read.Length) < reference.Reads.Sum(read => read.Length),
-                            $"actual={source.Reads.Sum(read => read.Length)} reference={reference.Reads.Sum(read => read.Length)}");
+                        Assert.Equal(reference.Reads, source.Reads);
                     }
                 }
                 Assert.Equal(indexBytes, allocator.AllocatedBytes);

@@ -13,10 +13,6 @@ namespace Mediana.Codecs.H264
         internal static void Chroma16Vertical(Span<byte> pixels, int position, int stride, uint groups,
             in H264DeblockingThresholds thresholds)
         {
-            if (TryApplyVerticalChroma16(pixels, position, stride, groups, thresholds))
-            {
-                return;
-            }
             // Each 4:2:2 vertical strength covers two pairs of chroma samples.
             Vector128<byte> packed = Vector128.CreateScalar(groups).AsByte();
             Vector128<uint> pairs = Sse2.UnpackLow(packed, packed).AsUInt32();
