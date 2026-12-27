@@ -23,8 +23,8 @@ namespace Mediana.Streaming.Hls
             EncodedStreamInfo video = index.Streams.Single(stream => stream.StreamIndex == index.VideoStreamIndex);
             if (video.DefaultFrameDuration is not MediaDuration period) { return; }
             videoPeriod = period;
-            EncodedStreamInfo? audio = HlsVodPlanner.SelectAudio(index.Streams, options);
-            HlsAacEncoding? encoding = HlsVodPlanner.ResolveAudio(audio, allocator, options, out _, declarationsOnly: true);
+            EncodedStreamInfo? audio = HlsTrackPlanner.SelectAudio(index.Streams, options);
+            HlsAacEncoding? encoding = HlsTrackPlanner.ResolveAudio(audio, allocator, options, out _, declarationsOnly: true);
             if (encoding is not null)
             {
                 encodedAudio = new(encoding, presentation, allocator, 1, 2);

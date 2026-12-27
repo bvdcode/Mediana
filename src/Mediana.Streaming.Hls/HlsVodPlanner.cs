@@ -45,7 +45,7 @@ namespace Mediana.Streaming.Hls
             HlsVodOptions? options = null, CancellationToken cancellationToken = default)
         {
             options = ValidateDeferred(index, allocator, options, cancellationToken);
-            if (NeedsPreparation(index.Streams, allocator, options, true))
+            if (HlsTrackPlanner.NeedsAudioPreparation(index.Streams, allocator, options, true))
             {
                 throw new ArgumentException("Use CreateDeferredAsync to probe the selected audio decoder.", nameof(options));
             }
@@ -57,11 +57,11 @@ namespace Mediana.Streaming.Hls
             HlsVodOptions? options = null, CancellationToken cancellationToken = default)
         {
             options = ValidateDeferred(index, allocator, options, cancellationToken);
-            if (NeedsPreparation(index.Streams, allocator, options, true))
+            if (HlsTrackPlanner.NeedsAudioPreparation(index.Streams, allocator, options, true))
             {
                 HlsAacEncoding encoding = await HlsAudioProbe.PrepareAsync(index, allocator, options, cancellationToken)
                     .ConfigureAwait(false);
-                options = Prepared(options, encoding);
+                options = HlsTrackPlanner.PreparedAudio(options, encoding);
             }
             return new(index, allocator, options, cancellationToken);
         }
@@ -99,14 +99,14 @@ namespace Mediana.Streaming.Hls
             options ??= new();
             options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
-            EncodedStreamInfo video = Select(reader.Streams, options.VideoStreamIndex, MediaKind.Video);
-            if (NeedsPreparation(reader.Streams, allocator, options, false))
+            EncodedStreamInfo video = HlsTrackPlanner.SelectVideo(reader.Streams, options.VideoStreamIndex);
+            if (HlsTrackPlanner.NeedsAudioPreparation(reader.Streams, allocator, options, false))
             {
                 HlsAacEncoding encoding = await HlsAudioProbe.PrepareAsync(reader, reader, allocator, options, cancellationToken)
                     .ConfigureAwait(false);
-                options = Prepared(options, encoding);
+                options = HlsTrackPlanner.PreparedAudio(options, encoding);
             }
-            EncodedStreamInfo? audio = SelectAudio(reader.Streams, options);
+            EncodedStreamInfo? audio = HlsTrackPlanner.SelectAudio(reader.Streams, options);
             if (options.AvcPreparation is HlsAvcPreparation preparation &&
                 (preparation.Preparation.MaximumWidth.HasValue || preparation.Preparation.MaximumHeight.HasValue))
             {
@@ -138,7 +138,7 @@ namespace Mediana.Streaming.Hls
             ContainerSession? container, EncodedStreamInfo video, EncodedStreamInfo? audio, string? videoReason,
             HlsCueSelection? cue, bool inspectSize, CancellationToken cancellationToken)
         {
-            if (!ShouldCopy(options.VideoMode, videoReason))
+            if (!HlsTrackPlanner.ShouldCopy(options.VideoMode, videoReason))
             {
                 return (null, videoReason);
             }
@@ -201,7 +201,7 @@ namespace Mediana.Streaming.Hls
 
             HlsEncodedAudioTrack? encodedAudio = null;
             EncodedStreamInfo? outputAudio = audio;
-            HlsAacEncoding? encoding = ResolveAudio(audio, allocator, options, out string? audioReason);
+            HlsAacEncoding? encoding = HlsTrackPlanner.ResolveAudio(audio, allocator, options, out string? audioReason);
             if (encoding is not null)
             {
                 engine.AddAudioDecoder(encoding.Decoder);
@@ -272,44 +272,5 @@ namespace Mediana.Streaming.Hls
             }
         }
 
-        private static bool NeedsPreparation(IReadOnlyList<EncodedStreamInfo> streams, MediaBufferAllocator allocator,
-            HlsVodOptions options, bool declarationsOnly) =>
-            options.AacPreparation is not null && !ShouldCopy(options.AudioMode,
-                new HlsTrackCompatibility(allocator, options).Audio(SelectAudio(streams, options)!, declarationsOnly));
-
-        private static HlsVodOptions Prepared(HlsVodOptions options, HlsAacEncoding encoding) =>
-            options with { AacPreparation = null, AudioEncoding = encoding, RequireAac = true };
-
-        internal static EncodedStreamInfo? SelectAudio(IReadOnlyList<EncodedStreamInfo> streams, HlsVodOptions options)
-        {
-            int? audioIndex = options.AudioStreamIndex ?? options.AudioEncoding?.SourceStreamIndex;
-            if (audioIndex is int index) { return Select(streams, index, MediaKind.Audio); }
-            if (options.AudioMode != HlsTrackMode.Automatic)
-            {
-                throw new ArgumentException("Select an audio stream before requesting an audio operation.", nameof(options));
-            }
-            return null;
-        }
-
-        internal static HlsAacEncoding? ResolveAudio(EncodedStreamInfo? audio, MediaBufferAllocator allocator,
-            HlsVodOptions options, out string? reason, bool declarationsOnly = false)
-        {
-            reason = audio is null ? null : new HlsTrackCompatibility(allocator, options).Audio(audio, declarationsOnly);
-            if (audio is null || ShouldCopy(options.AudioMode, reason)) { return null; }
-            return options.AudioEncoding ?? throw new NotSupportedException($"Supply audio encoding settings. {reason}");
-        }
-
-        private static EncodedStreamInfo Select(IReadOnlyList<EncodedStreamInfo> streams, int index, MediaKind kind) =>
-            streams.SingleOrDefault(item => item.StreamIndex == index && item.Kind == kind)
-                ?? throw new ArgumentException($"There is no {kind} track at stream index {index}.", nameof(index));
-
-        private static bool ShouldCopy(HlsTrackMode mode, string? unsupported) => mode switch
-        {
-            HlsTrackMode.Automatic => unsupported is null,
-            HlsTrackMode.Copy when unsupported is null => true,
-            HlsTrackMode.Copy => throw new NotSupportedException(unsupported),
-            HlsTrackMode.Encode => false,
-            _ => throw new ArgumentOutOfRangeException(nameof(mode))
-        };
     }
 }

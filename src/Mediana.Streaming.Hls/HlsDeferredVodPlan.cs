@@ -87,7 +87,7 @@ namespace Mediana.Streaming.Hls
             codecs is not null ? ValueTask.FromResult(codecs)
                 : UseWindowAsync(0, static plan => ValueTask.FromResult(plan.Codecs), token);
 
-        public HlsAacEncoding? AudioEncoding => HlsVodPlanner.ResolveAudio(HlsVodPlanner.SelectAudio(index.Streams, options),
+        public HlsAacEncoding? AudioEncoding => HlsTrackPlanner.ResolveAudio(HlsTrackPlanner.SelectAudio(index.Streams, options),
             allocator, options, out _, declarationsOnly: true);
 
         /// <summary>Uses declared cue times. Each independent request restarts its transport counters.</summary>

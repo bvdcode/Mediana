@@ -40,7 +40,7 @@ namespace Mediana.Streaming.Hls
             IIndexedPacketTimingReader last, MediaBufferAllocator allocator, HlsVodOptions options, CancellationToken token)
         {
             HlsAacPreparation settings = options.AacPreparation!;
-            EncodedStreamInfo stream = HlsVodPlanner.SelectAudio(first.Streams, options)!;
+            EncodedStreamInfo stream = HlsTrackPlanner.SelectAudio(first.Streams, options)!;
             int number = stream.StreamIndex;
             IAudioDecoderFactory factory = settings.Engine.GetAudioDecoderFactory(stream);
             IRandomAccessInspector? inspector = (factory as IRandomAccessDecoderFactory)?.CreateRandomAccessInspector(stream);
