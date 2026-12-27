@@ -67,10 +67,10 @@ namespace Mediana.Processing
 
         private async ValueTask<VideoFrame?> ReadCoreAsync(CancellationToken token)
         {
-            if (ended || selection is MediaTimeRange empty && empty.Duration.Value == 0 ||
-                sourcePresentation is MediaTimeRange sourceEmpty && sourceEmpty.Duration.Value == 0) { return null; }
-            if (selection is MediaTimeRange requested && sourcePresentation is MediaTimeRange declared &&
-                (requested.End.CompareTo(declared.Start) <= 0 || declared.End.CompareTo(requested.Start) <= 0)) { return null; }
+            if (ShouldStopBeforeReading())
+            {
+                return null;
+            }
             pending ??= await read(token).ConfigureAwait(false);
             while (pending is not null)
             {
@@ -78,55 +78,27 @@ namespace Mediana.Processing
                 pending = null;
                 token.ThrowIfCancellationRequested();
                 MediaTimestamp start = current.Timestamp ?? throw new NotSupportedException("Video presentation requires known timestamps.");
-                if (selection is MediaTimeRange limit && start.CompareTo(limit.End) >= 0)
+                if (IsOutsideRequestedRange(start))
                 {
                     ValidateCompletion();
                     IntervalBoundaryReached?.Invoke(current);
                     ended = true;
                     return null;
                 }
-                if (sourcePresentation is MediaTimeRange sourceLimit && start.CompareTo(sourceLimit.End) >= 0)
-                { ValidateCompletion(); ended = true; return null; }
-                MediaDuration duration = current.Duration ?? throw new NotSupportedException("Video presentation requires known durations.");
-                if (duration.Value == 0) { throw new InvalidDataException("Video presentation durations must be positive."); }
-                TimeBase clock = TimeBase.Common(start.ReduceClock().TimeBase, new MediaTimestamp(duration.Value, duration.TimeBase).ReduceClock().TimeBase);
-                MediaTimestamp end = new(checked(start.Rescale(clock, TimestampRounding.TowardZero).Value +
-                    new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(clock, TimestampRounding.TowardZero).Value), clock);
-                pending = await read(token).ConfigureAwait(false);
-                token.ThrowIfCancellationRequested();
-                if (pending is VideoFrame next)
+                if (IsOutsideSourceRange(start))
                 {
-                    MediaTimestamp nextTime = next.Timestamp ?? throw new NotSupportedException("Video presentation requires known timestamps.");
-                    if (nextTime.CompareTo(start) <= 0) { throw new InvalidDataException("Video presentation requires strictly increasing timestamps."); }
-                    if (nextTime.CompareTo(end) < 0) { end = nextTime; }
+                    ValidateCompletion();
+                    ended = true;
+                    return null;
                 }
-                else { ended = true; }
-                if (sourcePresentation is MediaTimeRange source)
+                MediaTimestamp end = await ReadDisplayEndAsync(current, start, token).ConfigureAwait(false);
+                if (!ApplySourcePresentation(ref start, ref end))
                 {
-                    if (end.CompareTo(source.Start) <= 0) { continue; }
-                    if (start.CompareTo(source.Start) < 0) { start = source.Start; }
-                    if (source.End.CompareTo(end) < 0) { end = source.End; }
+                    continue;
                 }
-                if (selection is MediaTimeRange range)
+                if (!ApplySelection(ref start, ref end))
                 {
-                    if (start.CompareTo(range.Start) < 0) { continue; }
-                    switch (alignment)
-                    {
-                        case VideoIntervalAlignment.ClipDisplayDuration:
-                            if (range.End.CompareTo(end) < 0) { end = range.End; }
-                            break;
-                        case VideoIntervalAlignment.CompleteFrames:
-                            if (start != (previousEnd ?? range.Start))
-                            { throw new InvalidDataException("The selected video interval must begin on a frame boundary and contain contiguous frames."); }
-                            if (end.CompareTo(range.End) > 0)
-                            { throw new NotSupportedException("The selected interval must end on a complete video frame boundary."); }
-                            if (ended && end != range.End)
-                            { throw new InvalidDataException("The source ended before the complete video interval."); }
-                            previousEnd = end;
-                            break;
-                        default:
-                            throw new ArgumentOutOfRangeException(nameof(alignment));
-                    }
+                    continue;
                 }
                 MediaTimeRange interval = new(start.ReduceClock(), end.ReduceClock());
                 return current.WithTiming(start, interval.Duration);
@@ -134,6 +106,115 @@ namespace Mediana.Processing
             ValidateCompletion();
             ended = true;
             return null;
+        }
+
+        private bool ShouldStopBeforeReading()
+        {
+            if (ended || selection is MediaTimeRange empty && empty.Duration.Value == 0 ||
+                sourcePresentation is MediaTimeRange sourceEmpty && sourceEmpty.Duration.Value == 0)
+            {
+                return true;
+            }
+            return selection is MediaTimeRange requested && sourcePresentation is MediaTimeRange declared &&
+                (requested.End.CompareTo(declared.Start) <= 0 || declared.End.CompareTo(requested.Start) <= 0);
+        }
+
+        private bool IsOutsideRequestedRange(MediaTimestamp start) => selection is MediaTimeRange range &&
+            start.CompareTo(range.End) >= 0;
+
+        private bool IsOutsideSourceRange(MediaTimestamp start) => sourcePresentation is MediaTimeRange range &&
+            start.CompareTo(range.End) >= 0;
+
+        private async ValueTask<MediaTimestamp> ReadDisplayEndAsync(VideoFrame current, MediaTimestamp start,
+            CancellationToken token)
+        {
+            MediaDuration duration = current.Duration ?? throw new NotSupportedException("Video presentation requires known durations.");
+            if (duration.Value == 0)
+            {
+                throw new InvalidDataException("Video presentation durations must be positive.");
+            }
+            TimeBase clock = TimeBase.Common(start.ReduceClock().TimeBase,
+                new MediaTimestamp(duration.Value, duration.TimeBase).ReduceClock().TimeBase);
+            MediaTimestamp end = new(checked(start.Rescale(clock, TimestampRounding.TowardZero).Value +
+                new MediaTimestamp(duration.Value, duration.TimeBase).Rescale(clock, TimestampRounding.TowardZero).Value), clock);
+            pending = await read(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (pending is VideoFrame next)
+            {
+                MediaTimestamp nextTime = next.Timestamp ?? throw new NotSupportedException("Video presentation requires known timestamps.");
+                if (nextTime.CompareTo(start) <= 0)
+                {
+                    throw new InvalidDataException("Video presentation requires strictly increasing timestamps.");
+                }
+                if (nextTime.CompareTo(end) < 0)
+                {
+                    end = nextTime;
+                }
+            }
+            else
+            {
+                ended = true;
+            }
+            return end;
+        }
+
+        private bool ApplySourcePresentation(ref MediaTimestamp start, ref MediaTimestamp end)
+        {
+            if (sourcePresentation is not MediaTimeRange source)
+            {
+                return true;
+            }
+            if (end.CompareTo(source.Start) <= 0)
+            {
+                return false;
+            }
+            if (start.CompareTo(source.Start) < 0)
+            {
+                start = source.Start;
+            }
+            if (source.End.CompareTo(end) < 0)
+            {
+                end = source.End;
+            }
+            return true;
+        }
+
+        private bool ApplySelection(ref MediaTimestamp start, ref MediaTimestamp end)
+        {
+            if (selection is not MediaTimeRange range)
+            {
+                return true;
+            }
+            if (start.CompareTo(range.Start) < 0)
+            {
+                return false;
+            }
+            switch (alignment)
+            {
+                case VideoIntervalAlignment.ClipDisplayDuration:
+                    if (range.End.CompareTo(end) < 0)
+                    {
+                        end = range.End;
+                    }
+                    return true;
+                case VideoIntervalAlignment.CompleteFrames:
+                    if (start != (previousEnd ?? range.Start))
+                    {
+                        throw new InvalidDataException("The selected video interval must begin on a frame boundary and contain contiguous frames.");
+                    }
+                    if (end.CompareTo(range.End) > 0)
+                    {
+                        throw new NotSupportedException("The selected interval must end on a complete video frame boundary.");
+                    }
+                    if (ended && end != range.End)
+                    {
+                        throw new InvalidDataException("The source ended before the complete video interval.");
+                    }
+                    previousEnd = end;
+                    return true;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(alignment));
+            }
         }
 
         private void ValidateCompletion()
