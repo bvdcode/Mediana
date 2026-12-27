@@ -386,7 +386,12 @@ namespace Mediana.Codecs.H264
             if (mappedMacroblock >= 0)
             {
                 int address = Grid.Address(x, y);
-                return address <= mappedMacroblock && SliceOwners[address] == SliceOwners[mappedMacroblock];
+                if (address > mappedMacroblock)
+                {
+                    return false;
+                }
+                ReadOnlySpan<int> owners = SliceOwners;
+                return owners[address] == owners[mappedMacroblock];
             }
             return FirstMacroblock == 0 || (y >> 4) * Sequence.WidthInMbs + (x >> 4) >= FirstMacroblock;
         }
