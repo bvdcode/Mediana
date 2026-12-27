@@ -82,11 +82,13 @@ namespace Mediana
 
         private static MediaDecodePipeline<TFrame> CreateProcessingDecoder<TFrame>(EncodedStreamInfo stream,
             IReadOnlyList<IDecoderFactory<TFrame>> factories, MediaTrackInput input) where TFrame : class, IDisposable =>
-            CreateTrackDecoder(stream, factories, input.Reader, input.InputAllocator, input.Budget, input.IndexedReadGate);
+            CreateTrackDecoder(stream, factories, input.Reader, input.InputAllocator,
+                sharedReadBudget: input.Budget, indexedReadGate: input.IndexedReadGate);
 
         private static MediaDecodePipeline<TFrame> CreateTrackDecoder<TFrame>(EncodedStreamInfo stream,
             IReadOnlyList<IDecoderFactory<TFrame>> factories, IContainerReader reader, MediaBufferAllocator allocator,
-            MediaReadBudget? budget, SemaphoreSlim? indexedReadGate = null) where TFrame : class, IDisposable
+            MediaReadBudget? sharedReadBudget = null, long? maxPacketReads = null, SemaphoreSlim? indexedReadGate = null)
+            where TFrame : class, IDisposable
         {
             IDecoderFactory<TFrame> factory = SelectDecoder(stream, factories);
             IMediaCodec<MediaPacket, TFrame> decoder = factory.Create(stream, allocator);
@@ -95,8 +97,8 @@ namespace Mediana
             {
                 IRandomAccessInspector? inspector = reader is IIndexedContainerReader
                     ? (factory as IRandomAccessDecoderFactory)?.CreateRandomAccessInspector(stream) : null;
-                MediaDecodePipeline<TFrame> pipeline = new(reader, decoder, stream.StreamIndex, null,
-                    inspector, budget, indexedReadGate);
+                MediaDecodePipeline<TFrame> pipeline = new(reader, decoder, stream.StreamIndex, maxPacketReads,
+                    inspector, sharedReadBudget, indexedReadGate);
                 owned = true;
                 return pipeline;
             }

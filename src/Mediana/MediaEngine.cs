@@ -154,17 +154,13 @@ namespace Mediana
             IContainerReader reader = container.Reader;
             MediaBufferAllocator allocator = container.Allocator;
             MediaOpenOptions options = container.Options;
-            IMediaCodec<MediaPacket, TFrame>? decoder = null;
             MediaDecodePipeline<TFrame>? pipeline = null;
             bool transferred = false;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 EncodedStreamInfo stream = ResolveStream(reader, selection);
-                IDecoderFactory<TFrame> decoderFactory = SelectDecoder(stream, factories);
-                decoder = decoderFactory.Create(stream, allocator);
-                IRandomAccessInspector? inspector = CreateRandomAccessInspector(reader, decoderFactory, stream);
-                pipeline = new MediaDecodePipeline<TFrame>(reader, decoder, stream.StreamIndex, options.MaxPacketReads, inspector);
+                pipeline = CreateTrackDecoder(stream, factories, reader, allocator, maxPacketReads: options.MaxPacketReads);
                 DecodedFrameReader<TFrame> frames = CreateFrameReader(reader, pipeline, stream, options, cancellationToken);
                 MediaDecodeSession<TFrame> session = new(container, frames, stream, ownsContainer, ownedStorage);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -175,8 +171,7 @@ namespace Mediana
             {
                 if (!transferred)
                 {
-                    if (pipeline is not null) { pipeline.Dispose(); }
-                    else { decoder?.Dispose(); }
+                    pipeline?.Dispose();
                 }
             }
         }
@@ -197,17 +192,6 @@ namespace Mediana
                 throw new NotSupportedException($"Stream {index} is not a {selection.Kind} stream.");
             }
             throw new ArgumentException($"Stream {index} does not exist.", nameof(selection));
-        }
-
-        private static IRandomAccessInspector? CreateRandomAccessInspector<TFrame>(IContainerReader reader,
-            IDecoderFactory<TFrame> decoderFactory, EncodedStreamInfo stream)
-            where TFrame : class, IDisposable
-        {
-            if (reader is IIndexedContainerReader && decoderFactory is IRandomAccessDecoderFactory randomAccessFactory)
-            {
-                return randomAccessFactory.CreateRandomAccessInspector(stream);
-            }
-            return null;
         }
 
         private static DecodedFrameReader<TFrame> CreateFrameReader<TFrame>(IContainerReader reader,
