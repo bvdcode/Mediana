@@ -17,11 +17,12 @@ namespace Mediana.Codecs.H264
         public H264MotionSample MotionAt(H264ReferenceList list, int x, int y)
         {
             Span<byte> motion = MotionStorage(list);
+            ReadOnlySpan<byte> modes = Modes;
             if (!IsInCurrentSlice(x, y))
             {
                 return new H264MotionSample(false, -1, 0, 0);
             }
-            return ReadMotion(motion, BlockIndex(0, x, y));
+            return ReadMotion(motion, modes, BlockIndex(0, x, y));
         }
 
         public H264MotionSample NeighbourMotionAt(H264ReferenceList list, int currentX, int currentY, int x, int y)
@@ -32,15 +33,16 @@ namespace Mediana.Codecs.H264
         internal H264MotionSample NeighbourMotionAt(H264ReferenceList list, H264MotionLocation location)
         {
             int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
-            return location.Scale(ReadMotion(MotionStorage(list), index));
+            return location.Scale(ReadMotion(MotionStorage(list), Modes, index));
         }
 
         internal (H264MotionSample L0, H264MotionSample L1) NeighbourMotionPair(int currentX, int currentY, int x, int y)
         {
             H264MotionLocation location = LocateMotion(currentX, currentY, x, y);
             int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
-            H264MotionSample past = ReadMotion(MotionStorage(H264ReferenceList.L0), index);
-            H264MotionSample future = ReadMotion(MotionStorage(H264ReferenceList.L1), index);
+            ReadOnlySpan<byte> modes = Modes;
+            H264MotionSample past = ReadMotion(MotionStorage(H264ReferenceList.L0), modes, index);
+            H264MotionSample future = ReadMotion(MotionStorage(H264ReferenceList.L1), modes, index);
             return (location.Scale(past), location.Scale(future));
         }
 
@@ -74,9 +76,9 @@ namespace Mediana.Codecs.H264
                 new H264StoredMotion(state[lumaBlocks..], lumaBlocks, motionComponentBytes == sizeof(int)));
         }
 
-        private H264MotionSample ReadMotion(ReadOnlySpan<byte> motion, int index)
+        private H264MotionSample ReadMotion(ReadOnlySpan<byte> motion, ReadOnlySpan<byte> modes, int index)
         {
-            byte mode = index < 0 ? byte.MaxValue : Modes[index];
+            byte mode = index < 0 ? byte.MaxValue : modes[index];
             if (mode == byte.MaxValue)
             {
                 return new H264MotionSample(false, -1, 0, 0);
