@@ -15,10 +15,7 @@ namespace Mediana.Execution
         private readonly bool overlapPreparation;
         private TFrame? prepared;
         private bool hasPrepared;
-        private bool inputCompleted;
-        private bool ended;
-        private bool disposed;
-        private bool faulted;
+        private MediaEncodeSourceState state;
         private int busy;
 
         public MediaEncodeSource(Func<CancellationToken, ValueTask<TFrame?>> read, IMediaEncoder<TFrame> encoder)
@@ -45,13 +42,13 @@ namespace Mediana.Execution
             bool success = false;
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
-                if (faulted)
+                ObjectDisposedException.ThrowIf(state == MediaEncodeSourceState.Disposed, this);
+                if (state == MediaEncodeSourceState.Faulted)
                 {
                     throw new InvalidOperationException("The encoding source has failed and must be disposed.");
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                if (ended)
+                if (state == MediaEncodeSourceState.Ended)
                 {
                     success = true;
                     return null;
@@ -66,15 +63,15 @@ namespace Mediana.Execution
                             success = true;
                             return output.Value;
                         case CodecOutputStatus.EndOfStream:
-                            if (!inputCompleted)
+                            if (state != MediaEncodeSourceState.InputCompleted)
                             {
                                 throw new InvalidOperationException("The encoder ended before input completion.");
                             }
-                            ended = true;
+                            state = MediaEncodeSourceState.Ended;
                             success = true;
                             return null;
                         case CodecOutputStatus.InputRequired:
-                            if (inputCompleted)
+                            if (state == MediaEncodeSourceState.InputCompleted)
                             {
                                 throw new InvalidOperationException("The encoder requested input while draining.");
                             }
@@ -91,7 +88,7 @@ namespace Mediana.Execution
                 {
                     if (!success)
                     {
-                        faulted = true;
+                        state = MediaEncodeSourceState.Faulted;
                         ReleasePrepared();
                     }
                 }
@@ -108,7 +105,7 @@ namespace Mediana.Execution
             if (frame is null)
             {
                 encoder.CompleteInput();
-                inputCompleted = true;
+                state = MediaEncodeSourceState.InputCompleted;
                 return;
             }
             if (overlapPreparation)
@@ -171,7 +168,7 @@ namespace Mediana.Execution
             Enter();
             try
             {
-                disposed = true;
+                state = MediaEncodeSourceState.Disposed;
                 ReleasePrepared();
                 GC.SuppressFinalize(this);
                 return ValueTask.CompletedTask;
