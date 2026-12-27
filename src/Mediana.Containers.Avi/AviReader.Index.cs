@@ -16,6 +16,16 @@ namespace Mediana.Containers.Avi
 
         private async ValueTask ReadIndexesAsync(CancellationToken cancellationToken)
         {
+            await ReadOpenDmlIndexesAsync(cancellationToken).ConfigureAwait(false);
+            await ReadLegacyIndexesAsync(cancellationToken).ConfigureAwait(false);
+            if (MarkIndexesForRebuild())
+            {
+                await RebuildMissingIndexesAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask ReadOpenDmlIndexesAsync(CancellationToken cancellationToken)
+        {
             foreach (AviTrack track in tracks)
             {
                 if (track.IndexPackets && track.Index is AviChunk index)
@@ -23,10 +33,18 @@ namespace Mediana.Containers.Avi
                     await ReadOpenDmlIndexAsync(track, index, cancellationToken).ConfigureAwait(false);
                 }
             }
+        }
+
+        private async ValueTask ReadLegacyIndexesAsync(CancellationToken cancellationToken)
+        {
             foreach ((AviChunk index, AviChunk movie, AviChunk? firstChild) in oldIndexes)
             {
                 await ReadOldIndexAsync(index, movie, firstChild, cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        private bool MarkIndexesForRebuild()
+        {
             bool missing = false;
             foreach (AviTrack track in tracks)
             {
@@ -40,12 +58,14 @@ namespace Mediana.Containers.Avi
                     track.RebuiltFromMovie = true;
                 }
             }
-            if (missing)
+            return missing;
+        }
+
+        private async ValueTask RebuildMissingIndexesAsync(CancellationToken cancellationToken)
+        {
+            foreach (AviChunk movie in movies)
             {
-                foreach (AviChunk movie in movies)
-                {
-                    await ScanMovieAsync(movie.Data + 4, movie.End, 0, cancellationToken).ConfigureAwait(false);
-                }
+                await ScanMovieAsync(movie.Data + 4, movie.End, 0, cancellationToken).ConfigureAwait(false);
             }
         }
 
