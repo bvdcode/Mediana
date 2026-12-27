@@ -24,7 +24,7 @@ namespace Mediana.Codecs.Av1
             {
                 int context = (row > bounds.RowStart && above[column].SegmentPredicted ? 1 : 0) +
                     (column > bounds.ColumnStart && left[row & (LeftContexts - 1)].SegmentPredicted ? 1 : 0);
-                predicted = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.SegmentPredictedOffset + context * 3, 3)) != 0;
+                predicted = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.SegmentPredictedOffset + context * 3, 3)) != 0;
             }
             if (predicted)
             {
@@ -46,7 +46,7 @@ namespace Mediana.Codecs.Av1
             int prediction = top < 0 ? prior < 0 ? 0 : prior : prior < 0 ? top : topLeft == top ? top : prior;
             if (skip) { return prediction; }
             int context = topLeft < 0 ? 0 : topLeft == top && topLeft == prior ? 2 : topLeft == top || topLeft == prior || top == prior ? 1 : 0;
-            int difference = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.SegmentIdOffset + context * 9, 9));
+            int difference = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.SegmentIdOffset + context * 9, 9));
             return Av1SegmentPrediction.Deinterleave(difference, prediction, lastActiveSegment + 1);
         }
 

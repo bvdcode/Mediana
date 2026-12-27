@@ -36,7 +36,7 @@ namespace Mediana.Codecs.Av1
                 _ => throw new InvalidDataException("The AV1 transform depth is invalid.")
             };
             int alphabet = size.Maximum == 1 ? 3 : 4;
-            int depth = symbols.ReadSymbol(probabilities.Slice(offset + selected * alphabet, alphabet));
+            int depth = symbols.ReadSymbolUnchecked(probabilities.Slice(offset + selected * alphabet, alphabet));
             for (int index = 0; index < depth; index++) { size = size.Split; }
             return size;
         }

@@ -21,8 +21,8 @@ namespace Mediana.Codecs.Av1
             Av1WarpSamples samples = new(storage, motionBlocks, sequence, bounds, row, column, width, height, block);
             if (!header.Inter.IntegerMotion && header.Inter.WarpedMotion && scaleX == 16384 && scaleY == 16384) { samples.Find(); }
             int mode = !samples.Samples.IsEmpty
-                ? symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.MotionModeOffset + blockIndex * 4, 4))
-                : symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.ObmcOffset + blockIndex * 3, 3));
+                ? symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.MotionModeOffset + blockIndex * 4, 4))
+                : symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.ObmcOffset + blockIndex * 3, 3));
             if (mode == 2) { warp = Av1WarpEstimation.Estimate(samples.Samples, row, column, width, height, block); }
             return mode;
         }

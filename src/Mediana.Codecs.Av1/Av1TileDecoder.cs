@@ -188,13 +188,13 @@ namespace Mediana.Codecs.Av1
                 Span<ushort> cdf = Av1PartitionProbabilities.Get(probabilities, log, context);
                 if (hasRows && hasColumns)
                 {
-                    partition = symbols.ReadSymbol(cdf);
+                    partition = symbols.ReadSymbolUnchecked(cdf);
                 }
                 else if (hasColumns || hasRows)
                 {
                     Span<ushort> boundary = stackalloc ushort[3];
                     Av1PartitionProbabilities.FillBoundary(cdf, hasColumns, boundary);
-                    int split = symbols.ReadSymbol(boundary);
+                    int split = symbols.ReadSymbolUnchecked(boundary);
                     partition = split != 0 ? 3 : hasColumns ? 1 : 2;
                 }
                 else

@@ -18,11 +18,11 @@ namespace Mediana.Codecs.Av1
             {
                 int skipModeContext = (row > bounds.RowStart && motionBlocks[(row - 1) * sequence.MiColumns + column].SkipMode ? 1 : 0) +
                     (column > bounds.ColumnStart && motionBlocks[row * sequence.MiColumns + column - 1].SkipMode ? 1 : 0);
-                skipMode = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.SkipModeOffset + skipModeContext * 3, 3)) != 0;
+                skipMode = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.SkipModeOffset + skipModeContext * 3, 3)) != 0;
             }
             int skipContext = (row > bounds.RowStart ? above[column].Skip : 0) +
                 (column > bounds.ColumnStart ? left[row & (LeftContexts - 1)].Skip : 0);
-            int skip = skipMode || segmentsBeforeSkip && Segment.Skip ? 1 : symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.SkipOffset + skipContext * 3, 3));
+            int skip = skipMode || segmentsBeforeSkip && Segment.Skip ? 1 : symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.SkipOffset + skipContext * 3, 3));
             if (!segmentsBeforeSkip) { ReadSegment(row, column, width, height, interFrame, false, skip != 0); }
             StoreSegment(row, column, width, height);
             lossless = (header.Quantization with { BaseIndex = Segment.QuantizerIndex(header.Quantization.BaseIndex) }).Lossless;
@@ -34,7 +34,7 @@ namespace Mediana.Codecs.Av1
                 InterBlock(row, column, width, height, skip, skipMode);
                 return;
             }
-            if (header.Intrabc && symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.IntrabcOffset, 3)) != 0)
+            if (header.Intrabc && symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.IntrabcOffset, 3)) != 0)
             {
                 IntraBlockCopy(row, column, width, height, skip);
                 return;
@@ -49,12 +49,12 @@ namespace Mediana.Codecs.Av1
                 int sizeGroup = BlockSizeGroup(BlockIndex(width, height));
                 modeOffset = Av1DefaultCdfs.InterIntraModeOffset + sizeGroup * 14;
             }
-            int mode = symbols.ReadSymbol(probabilities.Slice(modeOffset, 14));
+            int mode = symbols.ReadSymbolUnchecked(probabilities.Slice(modeOffset, 14));
             int blockIndex = BlockIndex(width, height);
             int angleDelta = 0;
             if (mode is >= 1 and <= 8 && blockIndex >= 3)
             {
-                angleDelta = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.AngleDeltaOffset + (mode - 1) * 8, 8)) - 3;
+                angleDelta = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.AngleDeltaOffset + (mode - 1) * 8, 8)) - 3;
             }
             bool hasChroma = sequence.HasChroma(row, column, width, height);
             Av1ChromaMode chroma = hasChroma ? ReadChromaMode(mode, blockIndex, width, height) : default;
@@ -76,9 +76,9 @@ namespace Mediana.Codecs.Av1
             if (mode == 0 && paletteSize == 0 && sequence.FilterIntra && width <= 8 && height <= 8)
             {
                 int index = blockIndex;
-                if (symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.FilterIntraOffset + index * 3, 3)) != 0)
+                if (symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.FilterIntraOffset + index * 3, 3)) != 0)
                 {
-                    filter = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.FilterIntraModeOffset, 6));
+                    filter = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.FilterIntraModeOffset, 6));
                 }
             }
             Span<byte> colorMap = paletteSize == 0 ? default : stackalloc byte[width * height * 16];

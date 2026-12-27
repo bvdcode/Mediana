@@ -22,10 +22,10 @@ namespace Mediana.Codecs.Av1
             Av1MotionBlock top = row > bounds.RowStart ? motionBlocks[(row - 1) * sequence.MiColumns + column] : default;
             Av1MotionBlock prior = column > bounds.ColumnStart ? motionBlocks[row * sequence.MiColumns + column - 1] : default;
             if (header.Inter.SelectReference && Math.Min(width, height) >= 2 &&
-                symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CompModeOffset + CompoundReferenceContext(top, prior, row > bounds.RowStart, column > bounds.ColumnStart) * 3, 3)) != 0)
+                symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CompModeOffset + CompoundReferenceContext(top, prior, row > bounds.RowStart, column > bounds.ColumnStart) * 3, 3)) != 0)
             {
                 int typeContext = CompoundDirectionContext(top, prior, row > bounds.RowStart, column > bounds.ColumnStart);
-                if (symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CompRefTypeOffset + typeContext * 3, 3)) == 0)
+                if (symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CompRefTypeOffset + typeContext * 3, 3)) == 0)
                 {
                     if (ReferenceDecision(Av1DefaultCdfs.UniCompRefOffset, 3, 0, top, prior, 1, 4, 5, 7) != 0) { return new(5, 7); }
                     if (ReferenceDecision(Av1DefaultCdfs.UniCompRefOffset, 3, 1, top, prior, 2, 2, 3, 4) == 0) { return new(1, 2); }
@@ -58,7 +58,7 @@ namespace Mediana.Codecs.Av1
             int first = CountReferences(top, firstMinimum, firstMaximum) + CountReferences(prior, firstMinimum, firstMaximum);
             int second = CountReferences(top, secondMinimum, secondMaximum) + CountReferences(prior, secondMinimum, secondMaximum);
             int context = first < second ? 0 : first == second ? 1 : 2;
-            return symbols.ReadSymbol(probabilities.Slice(offset + (context * decisions + decision) * 3, 3));
+            return symbols.ReadSymbolUnchecked(probabilities.Slice(offset + (context * decisions + decision) * 3, 3));
         }
 
         private static int CountReferences(Av1MotionBlock block, int minimum, int maximum) =>

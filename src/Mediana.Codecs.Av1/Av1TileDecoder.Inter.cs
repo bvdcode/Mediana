@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Av1
             int context = Av1InterContexts.IsInter(above, left,
                 above && motionBlocks[(row - 1) * sequence.MiColumns + column].Reference == 0,
                 left && motionBlocks[row * sequence.MiColumns + column - 1].Reference == 0);
-            return symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.IsInterOffset + context * 3, 3)) != 0;
+            return symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.IsInterOffset + context * 3, 3)) != 0;
         }
 
         private void InterBlock(int row, int column, int width, int height, int skip, bool skipMode)
@@ -35,11 +35,11 @@ namespace Mediana.Codecs.Av1
             {
                 ReadOnlySpan<byte> contexts = [0, 1, 1, 1, 1, 1, 2, 3, 4, 4, 4, 4, 5, 6, 7];
                 int context = contexts[(candidates.ReferenceContext >> 1) * 5 + Math.Min(candidates.NewContext, 4)];
-                mode = 17 + symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CompoundModeOffset + context * 9, 9));
+                mode = 17 + symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CompoundModeOffset + context * 9, 9));
             }
-            else if (symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.NewMvOffset + candidates.NewContext * 3, 3)) == 0) { mode = 16; }
-            else if (symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.ZeroMvOffset + candidates.ZeroContext * 3, 3)) == 0) { mode = 15; }
-            else { mode = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.RefMvOffset + candidates.ReferenceContext * 3, 3)) == 0 ? 13 : 14; }
+            else if (symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.NewMvOffset + candidates.NewContext * 3, 3)) == 0) { mode = 16; }
+            else if (symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.ZeroMvOffset + candidates.ZeroContext * 3, 3)) == 0) { mode = 15; }
+            else { mode = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.RefMvOffset + candidates.ReferenceContext * 3, 3)) == 0 ? 13 : 14; }
             bool near = mode is 14 or 18 or 21 or 22;
             int selected = near ? 1 : 0;
             if (mode is 16 or 24 || near)
@@ -49,7 +49,7 @@ namespace Mediana.Codecs.Av1
                 {
                     if (candidates.Count <= index + 1) { continue; }
                     int context = candidates.DrlContext(index);
-                    int difference = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.DrlOffset + context * 3, 3));
+                    int difference = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.DrlOffset + context * 3, 3));
                     selected = index + difference;
                     if (difference == 0) { break; }
                 }
@@ -73,7 +73,7 @@ namespace Mediana.Codecs.Av1
                 int motionX = list == 0 ? prediction.Column : prediction.SecondColumn;
                 if (vectorMode == 16)
                 {
-                    int joint = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.MvJointOffset, 5));
+                    int joint = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.MvJointOffset, 5));
                     if (joint is 2 or 3) { motionY += ReadMotionComponent(0); }
                     if (joint is 1 or 3) { motionX += ReadMotionComponent(1); }
                 }
@@ -139,34 +139,34 @@ namespace Mediana.Codecs.Av1
             int topType = top.Reference == reference || top.SecondReference == reference ? direction == 0 ? top.FilterY : top.FilterX : 3;
             int leftType = prior.Reference == reference || prior.SecondReference == reference ? direction == 0 ? prior.FilterY : prior.FilterX : 3;
             int context = topType == leftType ? topType : topType == 3 ? leftType : leftType == 3 ? topType : 3;
-            return symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.InterpolationOffset + (direction * 8 + (compound ? 4 : 0) + context) * 4, 4));
+            return symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.InterpolationOffset + (direction * 8 + (compound ? 4 : 0) + context) * 4, 4));
         }
 
         private int ReadMotionComponent(int component, bool intrabc = false)
         {
             int firstOffset = intrabc ? Av1DefaultCdfs.IntrabcMvJointOffset - Av1DefaultCdfs.MvJointOffset : 0;
             int lastOffset = intrabc ? Av1DefaultCdfs.IntrabcMvSignOffset - Av1DefaultCdfs.MvSignOffset : 0;
-            int sign = symbols.ReadSymbol(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvSignOffset + component * 3, 3));
-            int category = symbols.ReadSymbol(probabilities.Slice(firstOffset + Av1DefaultCdfs.MvClassOffset + component * 12, 12));
+            int sign = symbols.ReadSymbolUnchecked(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvSignOffset + component * 3, 3));
+            int category = symbols.ReadSymbolUnchecked(probabilities.Slice(firstOffset + Av1DefaultCdfs.MvClassOffset + component * 12, 12));
             int integer = 0;
             int fraction;
             int high;
             int magnitude;
             if (category == 0)
             {
-                integer = symbols.ReadSymbol(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvClass0BitOffset + component * 3, 3));
-                fraction = header.Inter.IntegerMotion ? 3 : symbols.ReadSymbol(probabilities.Slice(firstOffset + Av1DefaultCdfs.MvClass0FrOffset + (component * 2 + integer) * 5, 5));
-                high = header.Inter.HighPrecisionMotion ? symbols.ReadSymbol(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvClass0HpOffset + component * 3, 3)) : 1;
+                integer = symbols.ReadSymbolUnchecked(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvClass0BitOffset + component * 3, 3));
+                fraction = header.Inter.IntegerMotion ? 3 : symbols.ReadSymbolUnchecked(probabilities.Slice(firstOffset + Av1DefaultCdfs.MvClass0FrOffset + (component * 2 + integer) * 5, 5));
+                high = header.Inter.HighPrecisionMotion ? symbols.ReadSymbolUnchecked(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvClass0HpOffset + component * 3, 3)) : 1;
                 magnitude = ((integer << 3) | (fraction << 1) | high) + 1;
             }
             else
             {
                 for (int index = 0; index < category; index++)
                 {
-                    integer |= symbols.ReadSymbol(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvBitOffset + (component * 10 + index) * 3, 3)) << index;
+                    integer |= symbols.ReadSymbolUnchecked(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvBitOffset + (component * 10 + index) * 3, 3)) << index;
                 }
-                fraction = header.Inter.IntegerMotion ? 3 : symbols.ReadSymbol(probabilities.Slice(firstOffset + Av1DefaultCdfs.MvFrOffset + component * 5, 5));
-                high = header.Inter.HighPrecisionMotion ? symbols.ReadSymbol(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvHpOffset + component * 3, 3)) : 1;
+                fraction = header.Inter.IntegerMotion ? 3 : symbols.ReadSymbolUnchecked(probabilities.Slice(firstOffset + Av1DefaultCdfs.MvFrOffset + component * 5, 5));
+                high = header.Inter.HighPrecisionMotion ? symbols.ReadSymbolUnchecked(probabilities.Slice(lastOffset + Av1DefaultCdfs.MvHpOffset + component * 3, 3)) : 1;
                 magnitude = (2 << (category + 2)) + ((integer << 3) | (fraction << 1) | high) + 1;
             }
             return sign != 0 ? -magnitude : magnitude;

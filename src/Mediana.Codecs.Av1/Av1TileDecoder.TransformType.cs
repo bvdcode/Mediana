@@ -45,27 +45,27 @@ namespace Mediana.Codecs.Av1
             {
                 if (header.ReducedTransformSet || size.Maximum == 3)
                 {
-                    int type = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.InterTx3Offset + size.Minimum * 3, 3));
+                    int type = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.InterTx3Offset + size.Minimum * 3, 3));
                     return type == 0 ? 9 : 0;
                 }
                 if (size.Minimum == 2)
                 {
-                    int type = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.InterTx2Offset, 13));
+                    int type = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.InterTx2Offset, 13));
                     ReadOnlySpan<byte> transforms = [9, 10, 11, 0, 1, 2, 4, 5, 3, 6, 7, 8];
                     return transforms[type];
                 }
-                int symbol = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.InterTx1Offset + size.Minimum * 17, 17));
+                int symbol = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.InterTx1Offset + size.Minimum * 17, 17));
                 ReadOnlySpan<byte> fullTransforms = [9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 4, 5, 3, 6, 7, 8];
                 return fullTransforms[symbol];
             }
             if (size.Maximum == 3) { return 0; }
             if (header.ReducedTransformSet || size.Minimum == 2)
             {
-                int symbol = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.IntraTx2Offset + (size.Minimum * 13 + mode) * 6, 6));
+                int symbol = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.IntraTx2Offset + (size.Minimum * 13 + mode) * 6, 6));
                 ReadOnlySpan<byte> transforms = [9, 0, 3, 1, 2];
                 return transforms[symbol];
             }
-            int selected = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.IntraTx1Offset + (size.Minimum * 13 + mode) * 8, 8));
+            int selected = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.IntraTx1Offset + (size.Minimum * 13 + mode) * 8, 8));
             ReadOnlySpan<byte> normalTransforms = [9, 0, 10, 11, 3, 1, 2];
             return normalTransforms[selected];
         }

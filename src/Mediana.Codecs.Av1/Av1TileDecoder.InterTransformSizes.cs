@@ -52,7 +52,7 @@ namespace Mediana.Codecs.Av1
                 int maximum = System.Numerics.BitOperations.Log2((uint)Math.Min(64, Math.Max(width, height) * 4)) - 2;
                 int context = (size.Maximum != maximum ? 3 : 0) + (4 - maximum) * 6 +
                     (topWidth < size.Width ? 1 : 0) + (leftHeight < size.Height ? 1 : 0);
-                split = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.TxfmSplitOffset + context * 3, 3)) != 0;
+                split = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.TxfmSplitOffset + context * 3, 3)) != 0;
             }
             if (!split)
             {

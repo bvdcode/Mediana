@@ -38,9 +38,9 @@ namespace Mediana.Codecs.Av1
         {
             type = type switch
             {
-                Av1RestorationType.Wiener => symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.WienerOffset, 3)) != 0 ? Av1RestorationType.Wiener : Av1RestorationType.None,
-                Av1RestorationType.SelfGuided => symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.SelfGuidedOffset, 3)) != 0 ? Av1RestorationType.SelfGuided : Av1RestorationType.None,
-                Av1RestorationType.Switchable => (Av1RestorationType)symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.RestorationOffset, 4)),
+                Av1RestorationType.Wiener => symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.WienerOffset, 3)) != 0 ? Av1RestorationType.Wiener : Av1RestorationType.None,
+                Av1RestorationType.SelfGuided => symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.SelfGuidedOffset, 3)) != 0 ? Av1RestorationType.SelfGuided : Av1RestorationType.None,
+                Av1RestorationType.Switchable => (Av1RestorationType)symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.RestorationOffset, 4)),
                 Av1RestorationType.None => throw new InvalidOperationException("An inactive AV1 restoration plane has no unit syntax."),
                 _ => throw new InvalidDataException("The AV1 restoration type is invalid.")
             };

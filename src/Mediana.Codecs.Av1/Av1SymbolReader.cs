@@ -37,6 +37,14 @@ namespace Mediana.Codecs.Av1
             return result;
         }
 
+        internal int ReadSymbolUnchecked(scoped Span<ushort> cdf)
+        {
+            EnsureActive();
+            int result = Decode(cdf[..^1]);
+            if (updateCdf) { Av1Cdf.Update(cdf, result); }
+            return result;
+        }
+
         internal bool ReadBoolean()
         {
             EnsureActive();

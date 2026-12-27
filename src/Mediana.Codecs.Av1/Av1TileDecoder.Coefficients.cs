@@ -11,7 +11,7 @@ namespace Mediana.Codecs.Av1
         {
             int planeType = plane == 0 ? 0 : 1;
             int context = CoefficientSkipContext(plane, x4, y4, blockWidth, blockHeight, size);
-            if (skip || symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.AllZeroOffset + size.Context * 39 + context * 3, 3)) != 0)
+            if (skip || symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.AllZeroOffset + size.Context * 39 + context * 3, 3)) != 0)
             {
                 StoreCoefficientContext(plane, x4, y4, size, 0, 0);
                 StoreTransform(plane, x4, y4, size, 0);
@@ -36,12 +36,12 @@ namespace Mediana.Codecs.Av1
             };
             int alphabet = 6 + eobSize;
             int eobContext = eobSize >= 5 ? planeType : planeType * 2 + (transformClass == 0 ? 0 : 1);
-            int point = symbols.ReadSymbol(probabilities.Slice(eobOffset + eobContext * alphabet, alphabet)) + 1;
+            int point = symbols.ReadSymbolUnchecked(probabilities.Slice(eobOffset + eobContext * alphabet, alphabet)) + 1;
             int end = point < 2 ? point : (1 << (point - 2)) + 1;
             int shift = point - 3;
             if (shift >= 0)
             {
-                int extra = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.EobExtraOffset + size.Context * 54 + planeType * 27 + shift * 3, 3));
+                int extra = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.EobExtraOffset + size.Context * 54 + planeType * 27 + shift * 3, 3));
                 end += extra << shift;
                 end += (int)symbols.ReadLiteral(shift);
             }
@@ -54,19 +54,19 @@ namespace Mediana.Codecs.Av1
                 {
                     int area = size.CodedWidth * size.CodedHeight;
                     int lastContext = ordinal == 0 ? 0 : ordinal <= area / 8 ? 1 : ordinal <= area / 4 ? 2 : 3;
-                    level = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CoeffBaseEobOffset + size.Context * 32 + planeType * 16 + lastContext * 4, 4)) + 1;
+                    level = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CoeffBaseEobOffset + size.Context * 32 + planeType * 16 + lastContext * 4, 4)) + 1;
                 }
                 else
                 {
                     int baseContext = Av1CoefficientNeighbors.BaseContext(quant, position, transformClass, size);
-                    level = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CoeffBaseOffset + size.Context * 420 + planeType * 210 + baseContext * 5, 5));
+                    level = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CoeffBaseOffset + size.Context * 420 + planeType * 210 + baseContext * 5, 5));
                 }
                 if (level > 2)
                 {
                     int rangeContext = Av1CoefficientNeighbors.RangeContext(quant, position, transformClass, size);
                     for (int index = 0; index < 4; index++)
                     {
-                        int extra = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CoeffBrOffset + Math.Min(size.Context, 3) * 210 + planeType * 105 + rangeContext * 5, 5));
+                        int extra = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CoeffBrOffset + Math.Min(size.Context, 3) * 210 + planeType * 105 + rangeContext * 5, 5));
                         level += extra;
                         if (extra < 3)
                         {
@@ -94,7 +94,7 @@ namespace Mediana.Codecs.Av1
                 {
                     int sum = CoefficientDcSign(plane, x4, y4, size);
                     int signContext = sum switch { < 0 => 1, > 0 => 2, _ => 0 };
-                    negative = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.DcSignOffset + planeType * 9 + signContext * 3, 3)) != 0;
+                    negative = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.DcSignOffset + planeType * 9 + signContext * 3, 3)) != 0;
                 }
                 else
                 {

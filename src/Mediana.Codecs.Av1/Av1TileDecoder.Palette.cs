@@ -22,9 +22,9 @@ namespace Mediana.Codecs.Av1
                 context = lumaPalette == 0 ? 0 : 1;
                 offset = Av1DefaultCdfs.UvPaletteModeOffset + context * 3;
             }
-            if (symbols.ReadSymbol(probabilities.Slice(offset, 3)) == 0) { return 0; }
+            if (symbols.ReadSymbolUnchecked(probabilities.Slice(offset, 3)) == 0) { return 0; }
             int sizeOffset = plane == 0 ? Av1DefaultCdfs.PaletteSizeOffset : Av1DefaultCdfs.UvPaletteSizeOffset;
-            int count = symbols.ReadSymbol(probabilities.Slice(sizeOffset + sizeContext * 8, 8)) + 2;
+            int count = symbols.ReadSymbolUnchecked(probabilities.Slice(sizeOffset + sizeContext * 8, 8)) + 2;
             Span<T> cache = stackalloc T[16];
             int cached = 0;
             if (row % 16 != 0)
@@ -140,7 +140,7 @@ namespace Mediana.Codecs.Av1
                         _ => throw new InvalidDataException("The AV1 palette color context is invalid.")
                     };
                     Span<ushort> cdf = PaletteColorCdf(count, context, plane);
-                    map[y * width + x] = order[symbols.ReadSymbol(cdf)];
+                    map[y * width + x] = order[symbols.ReadSymbolUnchecked(cdf)];
                 }
             }
             for (int y = 0; y < visibleHeight; y++)

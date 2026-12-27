@@ -15,12 +15,12 @@ namespace Mediana.Codecs.Av1
             if (sequence.Tools.MaskedCompound)
             {
                 int context = Math.Min(5, CompoundGroupContext(top) + CompoundGroupContext(prior));
-                block.CompoundGroup = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CompGroupOffset + context * 3, 3));
+                block.CompoundGroup = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CompGroupOffset + context * 3, 3));
                 if (block.CompoundGroup != 0)
                 {
                     int size = BlockIndex(width, height);
-                    bool wedge = Av1WedgeMask.IsSupported(size) && symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CompoundTypeOffset + size * 3, 3)) == 0;
-                    int index = wedge ? symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.WedgeIndexOffset + size * 17, 17)) : 0;
+                    bool wedge = Av1WedgeMask.IsSupported(size) && symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CompoundTypeOffset + size * 3, 3)) == 0;
+                    int index = wedge ? symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.WedgeIndexOffset + size * 17, 17)) : 0;
                     return new(default, wedge ? Av1CompoundMaskType.Wedge : Av1CompoundMaskType.Difference, index, (int)symbols.ReadLiteral(1));
                 }
             }
@@ -30,7 +30,7 @@ namespace Mediana.Codecs.Av1
             int first = Av1ReferenceOrdering.Distance(firstHint, header.OrderHint, sequence.Tools.OrderHintBits);
             int second = Av1ReferenceOrdering.Distance(secondHint, header.OrderHint, sequence.Tools.OrderHintBits);
             int indexContext = (Math.Abs(first) == Math.Abs(second) ? 3 : 0) + CompoundIndexContext(top) + CompoundIndexContext(prior);
-            block.CompoundIndex = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.CompoundIndexOffset + indexContext * 3, 3));
+            block.CompoundIndex = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.CompoundIndexOffset + indexContext * 3, 3));
             return new(block.CompoundIndex == 0 ? Av1CompoundWeights.FromDistances(first, second) : Av1CompoundWeights.Average);
         }
 

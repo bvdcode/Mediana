@@ -26,7 +26,7 @@ namespace Mediana.Codecs.Av1
             }
             int motionY = prediction.Row;
             int motionX = prediction.Column;
-            int joint = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.IntrabcMvJointOffset, 5));
+            int joint = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.IntrabcMvJointOffset, 5));
             if (joint is 2 or 3) { motionY += ReadMotionComponent(0, true); }
             if (joint is 1 or 3) { motionX += ReadMotionComponent(1, true); }
             bool hasChroma = sequence.HasChroma(row, column, width, height);

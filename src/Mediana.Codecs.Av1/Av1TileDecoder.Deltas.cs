@@ -27,7 +27,7 @@ namespace Mediana.Codecs.Av1
 
         private int ReadBlockDelta(int offset)
         {
-            int absolute = symbols.ReadSymbol(probabilities.Slice(offset, 5));
+            int absolute = symbols.ReadSymbolUnchecked(probabilities.Slice(offset, 5));
             if (absolute == 3)
             {
                 int count = (int)symbols.ReadLiteral(3) + 1;

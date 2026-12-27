@@ -12,10 +12,10 @@ namespace Mediana.Codecs.Av1
             int blockIndex = BlockIndex(width, height);
             if (!sequence.Tools.InterIntra || blockIndex is < 3 or > 9) { return default; }
             int context = BlockSizeGroup(blockIndex) - 1;
-            if (symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.InterIntraOffset + context * 3, 3)) == 0) { return default; }
-            int mode = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.InterIntraBlendModeOffset + context * 5, 5));
-            bool wedge = symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.WedgeInterIntraOffset + blockIndex * 3, 3)) != 0;
-            int wedgeIndex = wedge ? symbols.ReadSymbol(probabilities.Slice(Av1DefaultCdfs.WedgeIndexOffset + blockIndex * 17, 17)) : -1;
+            if (symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.InterIntraOffset + context * 3, 3)) == 0) { return default; }
+            int mode = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.InterIntraBlendModeOffset + context * 5, 5));
+            bool wedge = symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.WedgeInterIntraOffset + blockIndex * 3, 3)) != 0;
+            int wedgeIndex = wedge ? symbols.ReadSymbolUnchecked(probabilities.Slice(Av1DefaultCdfs.WedgeIndexOffset + blockIndex * 17, 17)) : -1;
             return new(true, mode, wedgeIndex);
         }
 
