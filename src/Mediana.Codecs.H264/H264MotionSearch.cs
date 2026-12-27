@@ -15,6 +15,7 @@ namespace Mediana.Codecs.H264
         private readonly (int X, int Y) position;
         private readonly (int X, int Y) predicted;
         private readonly ReadOnlySpan<byte> source;
+        private readonly ReadOnlySpan<byte> referenceLuma;
         private readonly Span<byte> prediction;
         private readonly H264MotionReference? interpolation;
         private readonly int motionBitWeight;
@@ -33,12 +34,13 @@ namespace Mediana.Codecs.H264
             this.position = position;
             this.predicted = predicted;
             this.source = source;
+            referenceLuma = reference.ReadPlane(0);
             this.prediction = prediction;
             this.interpolation = interpolation;
             this.motionBitWeight = motionBitWeight;
             motionX = 0;
             motionY = 0;
-            ReadOnlySpan<byte> luma = reference.ReadPlane(0)[(position.Y * reference.Width + position.X)..];
+            ReadOnlySpan<byte> luma = referenceLuma[(position.Y * reference.Width + position.X)..];
             initialLumaDifference = BlockDifference.Sum16x16(source[..256], luma, reference.Width, int.MaxValue);
             best = initialLumaDifference + H264ChromaDifference.Sum8x8(reference, position.X, position.Y, 0, 0, source[256..], int.MaxValue);
             bestVectorBits = VectorBits(-predicted.X, -predicted.Y);
@@ -318,7 +320,7 @@ namespace Mediana.Codecs.H264
             }
             if (((nextX | nextY) & 3) == 0 && x >= 0 && x <= reference.Width - 16 && y >= 0 && y <= reference.Height - 16)
             {
-                ReadOnlySpan<byte> luma = reference.ReadPlane(0).Slice((int)y * reference.Width + (int)x, 15 * reference.Width + 16);
+                ReadOnlySpan<byte> luma = referenceLuma.Slice((int)y * reference.Width + (int)x, 15 * reference.Width + 16);
                 Compare(nextX, nextY, BlockDifference.Sum16x16(source[..256], luma, reference.Width, bestCost));
                 return;
             }
