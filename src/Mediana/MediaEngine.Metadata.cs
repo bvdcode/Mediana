@@ -22,19 +22,8 @@ namespace Mediana
             foreach (EncodedStreamInfo stream in streams)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                metadataReaders.TryGetValue(stream.CodecId, out IStreamMetadataReader? reader);
-                StreamMetadata? value = reader?.Read(stream);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (value is null && container is IContainerStreamMetadataProvider provider)
-                {
-                    value = provider.GetStreamMetadata(stream.StreamIndex);
-                }
-                if (value is null && reader is IPacketPrefixMetadataReader packetReader &&
-                    container is IIndexedPacketPrefixReader indexed && indexed.GetPacketCount(stream.StreamIndex) != 0)
-                {
-                    value = await ReadPacketMetadataAsync(indexed, packetReader, stream, allocator,
-                        maximumProbeBytes, cancellationToken).ConfigureAwait(false);
-                }
+                StreamMetadata? value = await ReadStreamMetadataAsync(container, stream, allocator,
+                    maximumProbeBytes, cancellationToken).ConfigureAwait(false);
                 if (value is not null)
                 {
                     if (value.Kind != stream.Kind)
@@ -46,6 +35,25 @@ namespace Mediana
             }
             cancellationToken.ThrowIfCancellationRequested();
             return new MediaInfo(info, streams, metadata);
+        }
+
+        private async ValueTask<StreamMetadata?> ReadStreamMetadataAsync(IContainerReader container, EncodedStreamInfo stream,
+            MediaBufferAllocator allocator, int maximumProbeBytes, CancellationToken cancellationToken)
+        {
+            metadataReaders.TryGetValue(stream.CodecId, out IStreamMetadataReader? reader);
+            StreamMetadata? value = reader?.Read(stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (value is null && container is IContainerStreamMetadataProvider provider)
+            {
+                value = provider.GetStreamMetadata(stream.StreamIndex);
+            }
+            if (value is null && reader is IPacketPrefixMetadataReader packetReader &&
+                container is IIndexedPacketPrefixReader indexed && indexed.GetPacketCount(stream.StreamIndex) != 0)
+            {
+                value = await ReadPacketMetadataAsync(indexed, packetReader, stream, allocator,
+                    maximumProbeBytes, cancellationToken).ConfigureAwait(false);
+            }
+            return value;
         }
 
         private static async ValueTask<StreamMetadata?> ReadPacketMetadataAsync(IIndexedPacketPrefixReader container,
