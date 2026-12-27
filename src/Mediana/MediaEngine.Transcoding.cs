@@ -86,51 +86,19 @@ namespace Mediana
             Action<MediaOutputProgress>? progress, CancellationToken cancellationToken)
         {
             int outputRate = options.SampleRate ?? session.Format.SampleRate;
-            await using AudioResampler? resampler = outputRate == session.Format.SampleRate
-                ? null : new AudioResampler(session.ReadFrameAsync, outputRate, allocator);
-            AudioFrame? opening = await ReadPreparedAsync(cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidDataException("The prepared audio contains no samples.");
-            try
-            {
-                MediaTimestamp timestamp = opening.Timestamp ?? throw new NotSupportedException("Audio encoding requires known PCM timestamps.");
-                TimeBase clock = TimeBase.Common(timestamp.ReduceClock().TimeBase, new TimeBase(1, outputRate));
-                using IMediaEncoder<AudioFrame> encoder = CreateAudioEncoder(codecId, opening.Format, clock, allocator);
-                using CountingWriteStream output = new(destination);
-                await using IContainerWriter writer = CreateContainerWriter(containerFormatId, output, [encoder.Stream], allocator);
-                long samples = 0;
-                MediaOperationProgress result = await MediaOperations.EncodeAudioAsync(ReadAsync, encoder, writer,
-                    update => progress?.Invoke(new(update.ProcessedDuration, output.BytesWritten, update.IsComplete, session.Stream.CodedDuration)),
-                    cancellationToken).ConfigureAwait(false);
-                IAudioEncoderTiming? timing = encoder as IAudioEncoderTiming;
-                return new(samples, result, timing?.PrimingSamples, timing?.PaddingSamples);
-
-                async ValueTask<AudioFrame?> ReadAsync(CancellationToken token)
-                {
-                    AudioFrame? frame = opening;
-                    opening = null;
-                    frame ??= await ReadPreparedAsync(token).ConfigureAwait(false);
-                    if (frame is not null)
-                    {
-                        samples = checked(samples + frame.SamplesPerChannel);
-                    }
-                    return frame;
-                }
-            }
-            finally
-            {
-                opening?.Dispose();
-            }
-
-            async ValueTask<AudioFrame?> ReadPreparedAsync(CancellationToken token)
-            {
-                if (resampler is null)
-                {
-                    return await session.ReadFrameAsync(token).ConfigureAwait(false);
-                }
-                using AudioFrame? resampled = await resampler.ReadFrameAsync(token).ConfigureAwait(false);
-                return resampled is null ? null : AudioSampleConverter.ConvertOrRetain(
-                    resampled, AudioSampleFormat.Float32, AudioStorageLayout.Interleaved, allocator, token);
-            }
+            await using PreparedAudioTranscodeReader input = await PreparedAudioTranscodeReader.OpenAsync(session,
+                outputRate, allocator, cancellationToken).ConfigureAwait(false);
+            MediaTimestamp timestamp = input.Opening.Timestamp
+                ?? throw new NotSupportedException("Audio encoding requires known PCM timestamps.");
+            TimeBase clock = TimeBase.Common(timestamp.ReduceClock().TimeBase, new TimeBase(1, outputRate));
+            using IMediaEncoder<AudioFrame> encoder = CreateAudioEncoder(codecId, input.Opening.Format, clock, allocator);
+            using CountingWriteStream output = new(destination);
+            await using IContainerWriter writer = CreateContainerWriter(containerFormatId, output, [encoder.Stream], allocator);
+            MediaOperationProgress result = await MediaOperations.EncodeAudioAsync(input.ReadAsync, encoder, writer,
+                update => progress?.Invoke(new(update.ProcessedDuration, output.BytesWritten, update.IsComplete, session.Stream.CodedDuration)),
+                cancellationToken).ConfigureAwait(false);
+            IAudioEncoderTiming? timing = encoder as IAudioEncoderTiming;
+            return new(input.Samples, result, timing?.PrimingSamples, timing?.PaddingSamples);
         }
 
         /// <summary>Copies selected compressed streams using registered container factories. Null selection chooses audio and video.
