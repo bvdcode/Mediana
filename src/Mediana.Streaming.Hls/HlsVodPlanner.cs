@@ -126,7 +126,7 @@ namespace Mediana.Streaming.Hls
             }
             HlsVodPlan encoded = await BuildRenditionAsync(reader, allocator, options, container, video, audio,
                 null, videoReason, cue, cancellationToken).ConfigureAwait(false);
-            if (SegmentRestriction(encoded, options) is string restriction)
+            if (HlsVodRestrictions.FindViolation(encoded, options) is string restriction)
             {
                 throw new NotSupportedException(restriction);
             }
@@ -161,7 +161,7 @@ namespace Mediana.Streaming.Hls
 
                 HlsVodPlan copy = await BuildRenditionAsync(reader, allocator, options, container, video, audio,
                     copies, null, cue, cancellationToken).ConfigureAwait(false);
-                videoReason = SegmentRestriction(copy, options, inspectSize);
+                videoReason = HlsVodRestrictions.FindViolation(copy, options, inspectSize);
                 if (videoReason is null)
                 {
                     return (copy, null);
@@ -226,42 +226,6 @@ namespace Mediana.Streaming.Hls
                 }
             }
             return false;
-        }
-
-        private static string? SegmentRestriction(HlsVodPlan plan, HlsVodOptions options, bool inspectSize = false)
-        {
-            if (options.MaximumSegmentDuration is null && options.Transport.MaximumOutputBytes is null) { return null; }
-            foreach (HlsVodSegment segment in plan.Segments)
-            {
-                if (ExceedsMaximumDuration(segment, options.MaximumSegmentDuration))
-                {
-                    return $"Segment {segment.Number} exceeds the maximum segment duration.";
-                }
-                if (ExceedsMaximumBytes(plan, segment, options, inspectSize))
-                {
-                    return $"Stream copy cannot guarantee the MPEG-TS byte limit for segment {segment.Number}.";
-                }
-            }
-            return null;
-        }
-
-        private static bool ExceedsMaximumDuration(HlsVodSegment segment, MediaDuration? maximum)
-        {
-            if (maximum is not MediaDuration limit)
-            {
-                return false;
-            }
-            MediaTimestamp boundary = new(limit.Value, limit.TimeBase);
-            MediaTimestamp segmentDuration = new(segment.Duration.Value, segment.Duration.TimeBase);
-            MediaTimestamp videoDuration = new(segment.Video.Duration.Value, segment.Video.Duration.TimeBase);
-            return segmentDuration.CompareTo(boundary) > 0 || videoDuration.CompareTo(boundary) > 0;
-        }
-
-        private static bool ExceedsMaximumBytes(HlsVodPlan plan, HlsVodSegment segment, HlsVodOptions options,
-            bool inspectSize)
-        {
-            return !inspectSize && plan.CopiesVideo && options.Transport.MaximumOutputBytes is long bytes &&
-                !segment.Size.GuaranteesFit(bytes);
         }
 
         private static void RequireTransport(EncodedStreamInfo output, MediaBufferAllocator allocator, HlsVodOptions options)
