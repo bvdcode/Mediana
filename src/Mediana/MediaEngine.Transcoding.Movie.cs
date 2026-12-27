@@ -29,9 +29,30 @@ namespace Mediana
                 : await OpenContainerAsync(source, allocator, options.Input, cancellationToken).ConfigureAwait(false);
             if (container.Reader is not IIndexedContainerReader indexed)
             { throw new NotSupportedException("Movie transcoding requires an indexed reader."); }
-            EncodedStreamInfo video = container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video &&
+            EncodedStreamInfo video = SelectMovieVideo(container, options);
+            List<MediaTrackRequest> tracks = CreateMovieTracks(container, video, videoCodecId, audioCodecId, options);
+            await using MediaProcessingSession processing = await OpenProcessingCoreAsync(indexed, tracks, allocator,
+                container.Allocator, new() { Input = options.Input }, cancellationToken).ConfigureAwait(false);
+            using CountingWriteStream output = new(destination);
+            await using IContainerWriter writer = CreateContainerWriter(containerFormatId, output, processing.Streams, allocator);
+            CopyMovieLanguages(writer, container, tracks);
+            MediaDuration? total = (indexed as IContainerPresentationReader)?.GetPresentationRange(video.StreamIndex, cancellationToken)?.Duration
+                ?? video.CodedDuration;
+            MovieTranscodeProgress? progressState = progress is null ? null : new(tracks[0].OutputStreamIndex, output, total, progress);
+            MediaProcessingResult result = await processing.WriteAsync(writer,
+                progressState is null ? null : progressState.Observe, cancellationToken).ConfigureAwait(false);
+            progressState?.Complete();
+            return result;
+        }
+
+        private EncodedStreamInfo SelectMovieVideo(ContainerSession container, MovieTranscodeOptions options) =>
+            container.Streams.FirstOrDefault(stream => stream.Kind == MediaKind.Video &&
                 (options.StreamIndex is null || stream.StreamIndex == options.StreamIndex))
                 ?? throw new NotSupportedException("The input contains no matching video stream.");
+
+        private List<MediaTrackRequest> CreateMovieTracks(ContainerSession container, EncodedStreamInfo video,
+            string videoCodecId, string audioCodecId, MovieTranscodeOptions options)
+        {
             List<MediaTrackRequest> tracks = [new VideoEncodingRequest(video.StreamIndex, 0, FindOutput(videoEncoders, videoCodecId), options)
             {
                 BufferPreparedFrames = options.BufferPreparedFrames || options.ParallelVideoFrameCapacity.HasValue,
@@ -49,29 +70,22 @@ namespace Mediana
                     });
                 }
             }
-            await using MediaProcessingSession processing = await OpenProcessingCoreAsync(indexed, tracks, allocator,
-                container.Allocator, new() { Input = options.Input }, cancellationToken).ConfigureAwait(false);
-            using CountingWriteStream output = new(destination);
-            await using IContainerWriter writer = CreateContainerWriter(containerFormatId, output, processing.Streams, allocator);
-            if (writer is IContainerTrackLanguageWriter languages && container.Info.StreamInfo is { } declarations)
-            {
-                foreach (MediaTrackRequest track in tracks)
-                {
-                    if (declarations.TryGetValue(track.InputStreamIndex, out ContainerStreamInfo? declaration) && declaration.Language is string language)
-                    { languages.SetTrackLanguage(track.OutputStreamIndex, language); }
-                }
-            }
-            MediaDuration? total = (indexed as IContainerPresentationReader)?.GetPresentationRange(video.StreamIndex, cancellationToken)?.Duration
-                ?? video.CodedDuration;
-            MediaDurationAccumulator processed = new();
-            MediaProcessingResult result = await processing.WriteAsync(writer, progress is null ? null : Observe, cancellationToken).ConfigureAwait(false);
-            progress?.Invoke(new(processed.Duration, output.BytesWritten, true, total));
-            return result;
+            return tracks;
+        }
 
-            void Observe(MediaPacket packet)
+        private static void CopyMovieLanguages(IContainerWriter writer, ContainerSession container,
+            IReadOnlyList<MediaTrackRequest> tracks)
+        {
+            if (writer is not IContainerTrackLanguageWriter languages || container.Info.StreamInfo is not { } declarations)
             {
-                if (packet.StreamIndex == 0) { processed.Add(packet.Duration); }
-                progress?.Invoke(new(processed.Duration, output.BytesWritten, false, total));
+                return;
+            }
+            foreach (MediaTrackRequest track in tracks)
+            {
+                if (declarations.TryGetValue(track.InputStreamIndex, out ContainerStreamInfo? declaration) && declaration.Language is string language)
+                {
+                    languages.SetTrackLanguage(track.OutputStreamIndex, language);
+                }
             }
         }
     }
