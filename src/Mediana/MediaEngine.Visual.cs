@@ -30,20 +30,44 @@ namespace Mediana
             IImageDecoder? image = selected ?? FindImageDecoder(writable.Memory.Span[..read], source.Length ?? (read < length ? read : null));
             using MediaBuffer prefix = writable.Publish();
             IByteSource replay = MediaInputProbe.Replay(source, prefix, read);
-            VideoSession? video = null;
             bool transferred = false;
             try
             {
-                if (image is not null)
+                VisualSession session = image is not null
+                    ? await OpenImageVisualAsync(replay, image, allocator, options, cancellationToken).ConfigureAwait(false)
+                    : await OpenVideoVisualAsync(replay, allocator, options, cancellationToken).ConfigureAwait(false);
+                transferred = image is null;
+                return session;
+            }
+            finally
+            {
+                if (!transferred)
                 {
-                    if (options.StreamIndex is not null)
-                    { throw new NotSupportedException("Image, document and animation input does not select container streams."); }
-                    options.Request.Validate(image.Features);
-                    MediaBuffer encoded = await EncodedImageInput.ReadAsync(replay, options.Images.MaxInputBytes, allocator, cancellationToken).ConfigureAwait(false);
-                    return new ImageVisualSession(this, encoded, allocator, options);
+                    await replay.DisposeAsync().ConfigureAwait(false);
                 }
-                ValidateVideoVisualRequest(options);
-                video = await OpenVideoAsync(replay, allocator, options.Media, options.StreamIndex, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask<VisualSession> OpenImageVisualAsync(IByteSource replay, IImageDecoder image,
+            MediaBufferAllocator allocator, VisualOpenOptions options, CancellationToken cancellationToken)
+        {
+            if (options.StreamIndex is not null)
+            {
+                throw new NotSupportedException("Image, document and animation input does not select container streams.");
+            }
+            options.Request.Validate(image.Features);
+            MediaBuffer encoded = await EncodedImageInput.ReadAsync(replay, options.Images.MaxInputBytes, allocator, cancellationToken).ConfigureAwait(false);
+            return new ImageVisualSession(this, encoded, allocator, options);
+        }
+
+        private async ValueTask<VisualSession> OpenVideoVisualAsync(IByteSource replay, MediaBufferAllocator allocator,
+            VisualOpenOptions options, CancellationToken cancellationToken)
+        {
+            ValidateVideoVisualRequest(options);
+            VideoSession video = await OpenVideoAsync(replay, allocator, options.Media, options.StreamIndex, cancellationToken).ConfigureAwait(false);
+            bool transferred = false;
+            try
+            {
                 MediaTimestamp? target = await PositionVisualVideoAsync(video, options.Request.Time, cancellationToken).ConfigureAwait(false);
                 VisualSession session = new VideoVisualSession(video, replay, target);
                 transferred = true;
@@ -53,8 +77,7 @@ namespace Mediana
             {
                 if (!transferred)
                 {
-                    try { if (video is not null) { await video.DisposeAsync().ConfigureAwait(false); } }
-                    finally { await replay.DisposeAsync().ConfigureAwait(false); }
+                    await video.DisposeAsync().ConfigureAwait(false);
                 }
             }
         }
