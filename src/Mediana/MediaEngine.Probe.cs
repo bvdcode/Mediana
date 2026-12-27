@@ -30,9 +30,21 @@ namespace Mediana
             cancellationToken.ThrowIfCancellationRequested();
             if (imageDecoders.Length == 0 && imageInspectors.Length == 0)
             {
-                await using ContainerSession session = await OpenContainerCoreAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
-                return await ReadContainerInfoAsync(session.Reader, session.Allocator, options.MaxProbeBytes, cancellationToken).ConfigureAwait(false);
+                return await ProbeContainerAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
             }
+            return await ProbeRecognizedInputAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async ValueTask<MediaInfo> ProbeContainerAsync(IByteSource source, MediaBufferAllocator allocator,
+            MediaOpenOptions options, CancellationToken cancellationToken)
+        {
+            await using ContainerSession session = await OpenContainerCoreAsync(source, allocator, options, cancellationToken).ConfigureAwait(false);
+            return await ReadContainerInfoAsync(session.Reader, session.Allocator, options.MaxProbeBytes, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async ValueTask<MediaInfo> ProbeRecognizedInputAsync(IByteSource source, MediaBufferAllocator allocator,
+            MediaOpenOptions options, CancellationToken cancellationToken)
+        {
             int probeLength = Math.Max(ImageInspectionProbeLength, containers.Select(factory => factory.ProbeLength).DefaultIfEmpty().Max());
             if (probeLength > options.MaxProbeBytes)
             {
@@ -54,6 +66,12 @@ namespace Mediana
             {
                 throw new NotSupportedException("No registered container reader recognizes the input after the ID3 tag.");
             }
+            return await ProbeImageAsync(replay, reader, allocator, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async ValueTask<MediaInfo> ProbeImageAsync(IByteSource replay, IImageInfoReader? reader,
+            MediaBufferAllocator allocator, MediaOpenOptions options, CancellationToken cancellationToken)
+        {
             using MediaBuffer input = await EncodedImageInput.ReadAsync(replay, options.MaxImageInputBytes, allocator, cancellationToken).ConfigureAwait(false);
             reader ??= FindImageInfoReader(input.Memory.Span[..Math.Min(ImageInspectionProbeLength, input.Memory.Length)], input.Memory.Length)
                 ?? throw new NotSupportedException("No registered media metadata reader recognizes the input.");
