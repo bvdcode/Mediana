@@ -18,6 +18,7 @@ namespace Mediana.Codecs
 
         private static int SumPacked(ReadOnlySpan<byte> source, ReadOnlySpan<byte> prediction)
         {
+            prediction = prediction[..source.Length];
             if (Avx2.IsSupported)
             {
                 return SumPackedAvx2(source, prediction);
@@ -25,7 +26,7 @@ namespace Mediana.Codecs
 
             Vector128<ushort> partial = Vector128<ushort>.Zero;
             ref byte left = ref MemoryMarshal.GetReference(source);
-            ref byte right = ref MemoryMarshal.GetReference(prediction[..source.Length]);
+            ref byte right = ref MemoryMarshal.GetReference(prediction);
             for (nuint i = 0; i < (nuint)source.Length; i += (nuint)Vector128<byte>.Count)
             {
                 partial += Accumulate16(Vector128.LoadUnsafe(ref left, i), Vector128.LoadUnsafe(ref right, i));
