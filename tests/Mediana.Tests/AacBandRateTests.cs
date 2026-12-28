@@ -41,6 +41,27 @@ namespace Mediana.Tests
         [Theory]
         [InlineData(3, 14)]
         [InlineData(5, 48)]
+        public void SingleGroupCountMatchesGeneralCounter(int lengthBits, int groupSize)
+        {
+            Random random = new(884);
+            for (int trial = 0; trial < 256; trial++)
+            {
+                AacBandQuantization[] bands = new AacBandQuantization[groupSize];
+                for (int index = 0; index < bands.Length; index++)
+                {
+                    byte book = (byte)random.Next(5);
+                    bands[index] = new(random.Next(256), book, book == 0 ? 0 : random.Next(50), 0);
+                }
+
+                Assert.Equal(
+                    AacChannelEncoder.Count(bands, groupSize, lengthBits),
+                    AacChannelEncoder.CountSingleGroup(bands, lengthBits));
+            }
+        }
+
+        [Theory]
+        [InlineData(3, 14)]
+        [InlineData(5, 48)]
         public void RatesOutsideChangedRangeSurviveCodebookAndScaleChanges(int lengthBits, int groupSize)
         {
             Random random = new(662);

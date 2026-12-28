@@ -38,6 +38,7 @@ namespace Mediana.Codecs.Aac
 
         public void Allocate(int minimumScale, int budget, CancellationToken token)
         {
+            int channelBands = boundaries.Length - 1;
             Span<AacBandQuantization> scaleCache = stackalloc AacBandQuantization[bands.Length * ScaleCacheSlots];
             scaleCache.Fill(new(-1, 0, 0, 0));
             int low = minimumScale;
@@ -57,7 +58,20 @@ namespace Mediana.Codecs.Aac
                 }
             }
             Fill(low, scaleCache);
-            if (Count() > budget)
+            int channels = bands.Length / channelBands;
+            Span<int> channelBits = stackalloc int[channels];
+            int currentBits = 0;
+            for (int channel = 0; channel < channels; channel++)
+            {
+                int count = CountChannel(bands.Slice(channel * channelBands, channelBands), channelBands);
+                if (count == int.MaxValue)
+                {
+                    throw new NotSupportedException("The PCM frame cannot fit the configured AAC bit budget.");
+                }
+                channelBits[channel] = count;
+                currentBits += count;
+            }
+            if (currentBits > budget)
             {
                 throw new NotSupportedException("The PCM frame cannot fit the configured AAC bit budget.");
             }
@@ -70,15 +84,6 @@ namespace Mediana.Codecs.Aac
             Span<int> savings = stackalloc int[PairCandidates];
             Span<double> refineScores = stackalloc double[PairCandidates];
             Span<double> savingScores = stackalloc double[PairCandidates];
-            int channelBands = boundaries.Length - 1;
-            int channels = bands.Length / channelBands;
-            Span<int> channelBits = stackalloc int[channels];
-            int currentBits = 0;
-            for (int channel = 0; channel < channels; channel++)
-            {
-                channelBits[channel] = AacChannelEncoder.Count(bands.Slice(channel * channelBands, channelBands), bandsPerGroup, sectionBits);
-                currentBits += channelBits[channel];
-            }
             Span<int> candidateDeltas = stackalloc int[candidates.Length];
             candidateDeltas.Fill(UnmeasuredDelta);
             bool includePlateaus = false;
@@ -157,11 +162,9 @@ namespace Mediana.Codecs.Aac
                             {
                                 continue;
                             }
-                            bands[firstBand] = candidates[refinement];
-                            bands[secondBand] = candidates[saving];
-                            int count = Estimate(channelBits, currentBits, firstBand, secondBand);
-                            bands[firstBand] = savedFirst;
-                            bands[secondBand] = savedSecond;
+                            int count = Estimate(channelBits, currentBits, firstBand, secondBand,
+                                candidates[refinement], candidates[saving],
+                                candidateDeltas[refinement], candidateDeltas[saving]);
                             if (count <= budget)
                             {
                                 improvement = reduction;
@@ -200,12 +203,20 @@ namespace Mediana.Codecs.Aac
                     continue;
                 }
                 int secondBandIndex = second / 2;
+                int secondChange = candidateDeltas[second];
                 ApplyRateChange(secondBandIndex, candidates[second], candidateDeltas);
                 UpdateCandidates(secondBandIndex, scaleCache, includePlateaus);
-                UpdateChannelBits(firstBandIndex, channelBits, ref currentBits);
-                if (secondBandIndex / channelBands != firstBandIndex / channelBands)
+                int firstChannel = firstBandIndex / channelBands;
+                int secondChannel = secondBandIndex / channelBands;
+                if (secondChannel == firstChannel)
                 {
-                    UpdateChannelBits(secondBandIndex, channelBits, ref currentBits);
+                    UpdateChannelBits(firstBandIndex, channelBits, ref currentBits);
+                }
+                else
+                {
+                    channelBits[firstChannel] += change;
+                    channelBits[secondChannel] += secondChange;
+                    currentBits += change + secondChange;
                 }
             }
         }
@@ -214,7 +225,7 @@ namespace Mediana.Codecs.Aac
         {
             int channelBands = boundaries.Length - 1;
             int channel = band / channelBands;
-            int count = AacChannelEncoder.Count(bands.Slice(channel * channelBands, channelBands), bandsPerGroup, sectionBits);
+            int count = CountChannel(bands.Slice(channel * channelBands, channelBands), channelBands);
             total += count - channelBits[channel];
             channelBits[channel] = count;
         }
@@ -272,7 +283,7 @@ namespace Mediana.Codecs.Aac
             int total = 0;
             for (int offset = 0; offset < bands.Length; offset += channelBands)
             {
-                int count = AacChannelEncoder.Count(bands.Slice(offset, channelBands), bandsPerGroup, sectionBits);
+                int count = CountChannel(bands.Slice(offset, channelBands), channelBands);
                 if (count == int.MaxValue)
                 {
                     return int.MaxValue;
@@ -282,29 +293,35 @@ namespace Mediana.Codecs.Aac
             return total;
         }
 
-        private int Estimate(scoped ReadOnlySpan<int> channelBits, int total, int firstBand, int secondBand = -1)
+        private int CountChannel(ReadOnlySpan<AacBandQuantization> channel, int channelBandCount) =>
+            channelBandCount <= bandsPerGroup
+                ? AacChannelEncoder.CountSingleGroup(channel, sectionBits)
+                : AacChannelEncoder.Count(channel, bandsPerGroup, sectionBits);
+
+        private int Estimate(scoped ReadOnlySpan<int> channelBits, int total, int firstBand, int secondBand,
+            AacBandQuantization firstReplacement, AacBandQuantization secondReplacement,
+            int firstDelta, int secondDelta)
         {
             int channelBands = boundaries.Length - 1;
             int firstChannel = firstBand / channelBands;
-            int first = AacChannelEncoder.Count(bands.Slice(firstChannel * channelBands, channelBands), bandsPerGroup, sectionBits);
+            int secondChannel = secondBand / channelBands;
+            if (firstChannel != secondChannel)
+            {
+                return total + firstDelta + secondDelta;
+            }
+
+            AacBandQuantization savedFirst = bands[firstBand];
+            AacBandQuantization savedSecond = bands[secondBand];
+            bands[firstBand] = firstReplacement;
+            bands[secondBand] = secondReplacement;
+            int first = CountChannel(bands.Slice(firstChannel * channelBands, channelBands), channelBands);
+            bands[firstBand] = savedFirst;
+            bands[secondBand] = savedSecond;
             if (first == int.MaxValue)
             {
                 return int.MaxValue;
             }
             int result = total - channelBits[firstChannel] + first;
-            if (secondBand >= 0)
-            {
-                int secondChannel = secondBand / channelBands;
-                if (secondChannel != firstChannel)
-                {
-                    int second = AacChannelEncoder.Count(bands.Slice(secondChannel * channelBands, channelBands), bandsPerGroup, sectionBits);
-                    if (second == int.MaxValue)
-                    {
-                        return int.MaxValue;
-                    }
-                    result += second - channelBits[secondChannel];
-                }
-            }
             return result;
         }
 

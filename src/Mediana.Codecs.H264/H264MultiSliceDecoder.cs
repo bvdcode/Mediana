@@ -21,10 +21,21 @@ namespace Mediana.Codecs.H264
             int alphaBitDepth = 0, Memory<byte> borrowedLuma = default)
         {
             recoveredPadding = false;
-            H264SliceKind storageKind = slices.Any(slice => slice.Header.Kind == H264SliceKind.B) ? H264SliceKind.B : H264SliceKind.P;
             H264SliceHeader first = slices[0].Header;
-            bool packedResiduals = first.Picture.Cabac && H264CodedBlockFlags.Supports(first.Sequence) &&
-                (slices.Count == 1 || slices.All(slice => slice.Header.Picture.Cabac));
+            H264SliceKind storageKind = first.Kind == H264SliceKind.B ? H264SliceKind.B : H264SliceKind.P;
+            bool packedResiduals = first.Picture.Cabac && H264CodedBlockFlags.Supports(first.Sequence);
+            if (slices.Count > 1)
+            {
+                for (int index = 1; index < slices.Count; index++)
+                {
+                    H264SliceHeader header = slices[index].Header;
+                    if (header.Kind == H264SliceKind.B)
+                    {
+                        storageKind = H264SliceKind.B;
+                    }
+                    packedResiduals &= header.Picture.Cabac;
+                }
+            }
             H264Picture picture = H264Picture.CreateForCoding(first.Sequence, allocator, storageKind, first.Structure, packedResiduals,
                 alphaBitDepth, borrowedLuma);
             bool complete = false;
@@ -34,29 +45,41 @@ namespace Mediana.Codecs.H264
                 {
                     picture.SliceMap = H264SliceMap.Create(slices, allocator, cancellationToken);
                 }
-                H264BidirectionalReferences[] sliceReferences = new H264BidirectionalReferences[slices.Count];
-                for (int index = 0; index < slices.Count; index++)
+                if (slices.Count == 1)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    H264SliceHeader header = slices[index].Header;
-                    H264BidirectionalReferences lists = GetReferences(references, header, order);
-                    sliceReferences[index] = lists;
-                    picture.CaptureReferences(header.FirstMacroblock, lists.L0, lists.L1);
-                }
-                if (picture.SliceMap is null && SupportsParallelReconstruction(slices, first))
-                {
-                    recoveredPadding = DecodeInParallel(slices, sliceReferences, picture, order, allocator,
-                        allowExtraTrailingData, cancellationToken);
+                    H264SliceRegion region = slices[0];
+                    H264BidirectionalReferences lists = GetReferences(references, region.Header, order);
+                    picture.CaptureReferences(region.Header.FirstMacroblock, lists.L0, lists.L1);
+                    picture.FirstMacroblock = region.Header.FirstMacroblock;
+                    recoveredPadding = DecodeSlice(region, lists, order, picture, allocator, cancellationToken,
+                        allowExtraTrailingData, sharedSyntax: default);
                 }
                 else
                 {
+                    H264BidirectionalReferences[] sliceReferences = new H264BidirectionalReferences[slices.Count];
                     for (int index = 0; index < slices.Count; index++)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        H264SliceRegion region = slices[index];
-                        picture.FirstMacroblock = region.Header.FirstMacroblock;
-                        recoveredPadding |= DecodeSlice(region, sliceReferences[index], order, picture, allocator,
-                            cancellationToken, allowExtraTrailingData, index);
+                        H264SliceHeader header = slices[index].Header;
+                        H264BidirectionalReferences lists = GetReferences(references, header, order);
+                        sliceReferences[index] = lists;
+                        picture.CaptureReferences(header.FirstMacroblock, lists.L0, lists.L1);
+                    }
+                    if (picture.SliceMap is null && SupportsParallelReconstruction(slices, first))
+                    {
+                        recoveredPadding = DecodeInParallel(slices, sliceReferences, picture, order, allocator,
+                            allowExtraTrailingData, cancellationToken);
+                    }
+                    else
+                    {
+                        for (int index = 0; index < slices.Count; index++)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            H264SliceRegion region = slices[index];
+                            picture.FirstMacroblock = region.Header.FirstMacroblock;
+                            recoveredPadding |= DecodeSlice(region, sliceReferences[index], order, picture, allocator,
+                                cancellationToken, allowExtraTrailingData, index);
+                        }
                     }
                 }
                 picture.EndSliceReconstruction();
@@ -82,9 +105,16 @@ namespace Mediana.Codecs.H264
             }
             int rowSize = first.Sequence.WidthInMbs * (first.Layout.MacroblockAdaptiveFrameField ? 2 : 1);
             // Keep each MBAFF pair row with one worker, including its shared field flags.
-            return slices.All(slice =>
-                (slice.Header.Kind is H264SliceKind.I or H264SliceKind.P or H264SliceKind.B) &&
-                slice.Header.FirstMacroblock % rowSize == 0);
+            for (int index = 0; index < slices.Count; index++)
+            {
+                H264SliceHeader header = slices[index].Header;
+                if (header.Kind is not (H264SliceKind.I or H264SliceKind.P or H264SliceKind.B) ||
+                    header.FirstMacroblock % rowSize != 0)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static bool DecodeInParallel(IReadOnlyList<H264SliceRegion> slices, H264BidirectionalReferences[] references,
@@ -92,10 +122,35 @@ namespace Mediana.Codecs.H264
             CancellationToken token)
         {
             // The slice ranges partition all four syntax planes by macroblock address.
-            using WritableMediaBuffer? syntax = slices.Any(slice => slice.Header.Picture.Cabac)
+            bool hasCabac = false;
+            for (int index = 0; index < slices.Count; index++)
+            {
+                if (slices[index].Header.Picture.Cabac)
+                {
+                    hasCabac = true;
+                    break;
+                }
+            }
+            using WritableMediaBuffer? syntax = hasCabac
                 ? H264CabacMacroblockState.Allocate(picture, allocator) : null;
             Memory<byte> sharedSyntax = syntax?.Memory ?? default;
-            int[] queue = Enumerable.Range(0, slices.Count).OrderByDescending(index => slices[index].Payload.Length).ToArray();
+            int[] queue = new int[slices.Count];
+            for (int index = 0; index < queue.Length; index++)
+            {
+                queue[index] = index;
+            }
+            for (int index = 1; index < queue.Length; index++)
+            {
+                int current = queue[index];
+                int currentLength = slices[current].Payload.Length;
+                int position = index;
+                while (position > 0 && slices[queue[position - 1]].Payload.Length < currentLength)
+                {
+                    queue[position] = queue[position - 1];
+                    position--;
+                }
+                queue[position] = current;
+            }
             int workers = Math.Min(Environment.ProcessorCount, slices.Count);
             int next = -1;
             int recoveredPadding = 0;

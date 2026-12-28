@@ -7,6 +7,11 @@ namespace Mediana.Codecs.Vp9
 {
     internal static partial class Vp9Transform
     {
+        private static ReadOnlySpan<byte> Dct4Permutation => [0, 2, 1, 3];
+        private static ReadOnlySpan<byte> Dct8Permutation => [0, 4, 2, 6, 1, 5, 3, 7];
+        private static ReadOnlySpan<byte> Dct16Permutation => [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
+        private static ReadOnlySpan<byte> Dct32Permutation => [0, 16, 8, 24, 4, 20, 12, 28, 2, 18, 10, 26, 6, 22, 14, 30, 1, 17, 9, 25, 5, 21, 13, 29, 3, 19, 11, 27, 7, 23, 15, 31];
+
         internal static void Inverse(Span<int> coefficients, int logSize, Vp9TransformType type, bool lossless)
         {
             Span<int> scratch = stackalloc int[64];
@@ -101,10 +106,10 @@ namespace Mediana.Codecs.Vp9
             }
             ReadOnlySpan<byte> permutation = logSize switch
             {
-                2 => [0, 2, 1, 3],
-                3 => [0, 4, 2, 6, 1, 5, 3, 7],
-                4 => [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15],
-                5 => [0, 16, 8, 24, 4, 20, 12, 28, 2, 18, 10, 26, 6, 22, 14, 30, 1, 17, 9, 25, 5, 21, 13, 29, 3, 19, 11, 27, 7, 23, 15, 31],
+                2 => Dct4Permutation,
+                3 => Dct8Permutation,
+                4 => Dct16Permutation,
+                5 => Dct32Permutation,
                 _ => throw new InvalidDataException("Invalid VP9 DCT size.")
             };
             ApplyPermutation(values, permutation);

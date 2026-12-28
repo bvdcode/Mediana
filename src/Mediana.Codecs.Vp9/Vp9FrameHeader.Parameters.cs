@@ -5,6 +5,8 @@ namespace Mediana.Codecs.Vp9
 {
     internal partial class Vp9FrameHeader
     {
+        private static ReadOnlySpan<int> FeatureBits => [8, 6, 2, 0];
+
         internal int FilterLevel { get; private set; }
         internal int FilterSharpness { get; private set; }
         internal bool FilterDeltas { get; private set; }
@@ -55,13 +57,12 @@ namespace Mediana.Codecs.Vp9
             }
             if (!bits.Flag()) { return; }
             state.AbsoluteSegments = bits.Flag();
-            ReadOnlySpan<int> featureBits = [8, 6, 2, 0];
             for (int segment = 0; segment < 8; segment++)
             {
                 for (int feature = 0; feature < 4; feature++)
                 {
                     int index = segment * 4 + feature; bool enabled = bits.Flag(); state.SegmentEnabled[index] = enabled;
-                    int value = enabled ? bits.Read(featureBits[feature]) : 0;
+                    int value = enabled ? bits.Read(FeatureBits[feature]) : 0;
                     if (enabled && feature < 2 && bits.Flag()) { value = -value; }
                     state.SegmentFeatures[index] = value;
                 }

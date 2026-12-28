@@ -5,6 +5,15 @@ namespace Mediana.Codecs.Vp9
 {
     internal static partial class Vp9Transform
     {
+        private static ReadOnlySpan<byte> Adst8Order => [0, 4, 6, 2, 3, 7, 5, 1];
+        private static ReadOnlySpan<byte> Adst16Order => [0, 8, 12, 4, 6, 14, 10, 2, 3, 11, 15, 7, 5, 13, 9, 1];
+        private static ReadOnlySpan<short> CosineTable =>
+        [
+            16384, 16364, 16305, 16207, 16069, 15893, 15679, 15426, 15137, 14811, 14449, 14053,
+            13623, 13160, 12665, 12140, 11585, 11003, 10394, 9760, 9102, 8423, 7723, 7005, 6270,
+            5520, 4756, 3981, 3196, 2404, 1606, 804, 0
+        ];
+
         private static void Adst4(Span<int> t)
         {
             long x0 = 5283L * t[0] + 15212L * t[2] + 9929L * t[3];
@@ -22,8 +31,7 @@ namespace Mediana.Codecs.Vp9
             for (int i = 0; i < 2; i++) { WideHadamard(t, s, 4 + i, 6 + i); Hadamard(t, i, 2 + i); }
             for (int i = 0; i < 2; i++) { Rotate(t, 2 + 4 * i, 3 + 4 * i, 11585, 11585, true); }
             Span<int> copy = stackalloc int[8]; t.CopyTo(copy);
-            ReadOnlySpan<byte> order = [0, 4, 6, 2, 3, 7, 5, 1];
-            for (int i = 0; i < 8; i++) { t[i] = (i & 1) == 0 ? copy[order[i]] : -copy[order[i]]; }
+            for (int i = 0; i < 8; i++) { t[i] = (i & 1) == 0 ? copy[Adst8Order[i]] : -copy[Adst8Order[i]]; }
         }
 
         private static void Adst16(Span<int> t)
@@ -49,8 +57,7 @@ namespace Mediana.Codecs.Vp9
                 for (int j = 0; j < 2; j++) { Rotate(t, 2 + 4 * j + 8 * i, 3 + 4 * j + 8 * i, (i ^ j) == 0 ? -11585 : 11585, (i ^ j) == 0 ? 11585 : -11585, false); }
             }
             Span<int> copy = stackalloc int[16]; t.CopyTo(copy);
-            ReadOnlySpan<byte> order = [0, 8, 12, 4, 6, 14, 10, 2, 3, 11, 15, 7, 5, 13, 9, 1];
-            for (int i = 0; i < 16; i++) { t[i] = i is 1 or 3 or 13 or 15 ? -copy[order[i]] : copy[order[i]]; }
+            for (int i = 0; i < 16; i++) { t[i] = i is 1 or 3 or 13 or 15 ? -copy[Adst16Order[i]] : copy[Adst16Order[i]]; }
         }
 
         private static void WideRotate(ReadOnlySpan<int> t, Span<long> s, int a, int b, int angle)
@@ -62,13 +69,11 @@ namespace Mediana.Codecs.Vp9
 
         private static int Cosine(int angle)
         {
-            ReadOnlySpan<short> cosine = [16384, 16364, 16305, 16207, 16069, 15893, 15679, 15426, 15137, 14811, 14449, 14053,
-                13623, 13160, 12665, 12140, 11585, 11003, 10394, 9760, 9102, 8423, 7723, 7005, 6270, 5520, 4756, 3981, 3196, 2404, 1606, 804, 0];
             int quadrant = angle & 127;
-            if (quadrant <= 32) { return cosine[quadrant]; }
-            if (quadrant <= 64) { return -cosine[64 - quadrant]; }
-            if (quadrant <= 96) { return -cosine[quadrant - 64]; }
-            return cosine[128 - quadrant];
+            if (quadrant <= 32) { return CosineTable[quadrant]; }
+            if (quadrant <= 64) { return -CosineTable[64 - quadrant]; }
+            if (quadrant <= 96) { return -CosineTable[quadrant - 64]; }
+            return CosineTable[128 - quadrant];
         }
 
         private static void WideHadamard(Span<int> t, ReadOnlySpan<long> s, int a, int b)

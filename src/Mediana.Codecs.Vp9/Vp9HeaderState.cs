@@ -5,6 +5,8 @@ namespace Mediana.Codecs.Vp9
 {
     internal class Vp9HeaderState
     {
+        private static ReadOnlySpan<int> ReferenceDeltaDefaults => [1, 0, -1, -1];
+
         internal readonly Vp9PictureGeometry?[] References = new Vp9PictureGeometry?[8];
         internal readonly int[] ReferenceDeltas = [1, 0, -1, -1], ModeDeltas = new int[2];
         internal readonly int[] SegmentFeatures = new int[32];
@@ -13,7 +15,7 @@ namespace Mediana.Codecs.Vp9
 
         internal void ResetIndependence()
         {
-            ReadOnlySpan<int> deltas = [1, 0, -1, -1]; deltas.CopyTo(ReferenceDeltas);
+            ReferenceDeltaDefaults.CopyTo(ReferenceDeltas);
             Array.Clear(ModeDeltas); Array.Clear(SegmentFeatures); Array.Clear(SegmentEnabled); AbsoluteSegments = false;
         }
 

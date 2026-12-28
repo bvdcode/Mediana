@@ -40,7 +40,7 @@ namespace Mediana.Codecs.H264
             AppendFields(l1, later.Concat(earlier), header.Structure);
             AppendFields(l0, longTerm, header.Structure);
             AppendFields(l1, longTerm, header.Structure);
-            if (l1.Count > 1 && l0.SequenceEqual(l1))
+            if (l1.Count > 1 && SameReferences(l0, l1))
             {
                 (l1[0], l1[1]) = (l1[1], l1[0]);
             }
