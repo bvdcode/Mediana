@@ -33,14 +33,26 @@ namespace Mediana.Codecs.H264
 
         internal H264MotionSample NeighbourMotionAt(H264ReferenceList list, H264MotionLocation location)
         {
-            int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
+            if (!location.Available)
+            {
+                ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
+                return new H264MotionSample(false, -1, 0, 0);
+            }
+
+            int index = BlockIndex(0, location.X, location.Y);
             return location.Scale(ReadMotion(MotionStorage(list), lumaModes.Span, index));
         }
 
         internal (H264MotionSample L0, H264MotionSample L1) NeighbourMotionPair(int currentX, int currentY, int x, int y)
         {
             H264MotionLocation location = LocateMotion(currentX, currentY, x, y);
-            int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
+            if (!location.Available)
+            {
+                ObjectDisposedException.ThrowIf(metadata.IsEmpty, this);
+                return (new H264MotionSample(false, -1, 0, 0), new H264MotionSample(false, -1, 0, 0));
+            }
+
+            int index = BlockIndex(0, location.X, location.Y);
             ReadOnlySpan<byte> modes = lumaModes.Span;
             H264MotionSample past = ReadMotion(MotionStorage(H264ReferenceList.L0), modes, index);
             H264MotionSample future = ReadMotion(MotionStorage(H264ReferenceList.L1), modes, index);
