@@ -23,31 +23,10 @@ namespace Mediana.Codecs.H264
             }
             int maximum = 1 << header.Sequence.FrameNumberBits;
             IReadOnlyList<H264ReferencePicture> frames = GetFrames(references);
-            List<H264ReferencePicture?> list = new(frames.Count);
-            for (int index = 0; index < frames.Count; index++)
-            {
-                H264ReferencePicture frame = frames[index];
-                int position = 0;
-                if (frame.LongTermIndex is null)
-                {
-                    int pictureNumber = frame.PictureNumber(header.FrameNumber, maximum);
-                    while (position < list.Count && list[position] is { LongTermIndex: null } current &&
-                        current.PictureNumber(header.FrameNumber, maximum) > pictureNumber)
-                    {
-                        position++;
-                    }
-                }
-                else
-                {
-                    int longTermIndex = frame.LongTermIndex.Value;
-                    while (position < list.Count && (list[position]?.LongTermIndex is null ||
-                        list[position]!.LongTermIndex <= longTermIndex))
-                    {
-                        position++;
-                    }
-                }
-                list.Insert(position, frame);
-            }
+            List<H264ReferencePicture?> list = frames.Where(value => value.LongTermIndex is null)
+                .OrderByDescending(value => value.PictureNumber(header.FrameNumber, maximum))
+                .Concat(frames.Where(value => value.LongTermIndex is not null).OrderBy(value => value.LongTermIndex))
+                .Cast<H264ReferencePicture?>().ToList();
             return ModifyList(list, header, header.ActiveReferencesL0, header.ReferenceModifications);
         }
 
@@ -64,116 +43,25 @@ namespace Mediana.Codecs.H264
                 return GetFieldBidirectionalLists(header, order);
             }
             IReadOnlyList<H264ReferencePicture> frames = GetFrames(references);
-            List<H264ReferencePicture> l0Before = [];
-            List<H264ReferencePicture> l0After = [];
-            List<H264ReferencePicture> l1Before = [];
-            List<H264ReferencePicture> l1After = [];
-            List<H264ReferencePicture> longTerm = [];
-            for (int index = 0; index < frames.Count; index++)
-            {
-                H264ReferencePicture value = frames[index];
-                if (value.LongTermIndex is not null)
-                {
-                    InsertLongTerm(longTerm, value);
-                    continue;
-                }
-                if (header.Sequence.PictureOrderType == 0 && value.IsNonExisting)
-                {
-                    continue;
-                }
-                if (value.Order.Value < order.Value)
-                {
-                    InsertDescending(l0Before, value);
-                    InsertDescending(l1After, value);
-                }
-                else
-                {
-                    InsertAscending(l0After, value);
-                    if (value.Order.Value > order.Value)
-                    {
-                        InsertAscending(l1Before, value);
-                    }
-                    else
-                    {
-                        InsertDescending(l1After, value);
-                    }
-                }
-            }
-            List<H264ReferencePicture?> l0 = Combine(l0Before, l0After, longTerm);
-            List<H264ReferencePicture?> l1 = Combine(l1Before, l1After, longTerm);
-            if (l1.Count > 1 && SameReferences(l0, l1))
+            H264ReferencePicture[] shortTerm = frames.Where(value => value.LongTermIndex is null &&
+                (header.Sequence.PictureOrderType != 0 || !value.IsNonExisting)).ToArray();
+            H264ReferencePicture[] longTerm = frames.Where(value => value.LongTermIndex is not null)
+                .OrderBy(value => value.LongTermIndex).ToArray();
+            List<H264ReferencePicture?> l0 = shortTerm.Where(value => value.Order.Value < order.Value)
+                .OrderByDescending(value => value.Order.Value)
+                .Concat(shortTerm.Where(value => value.Order.Value >= order.Value).OrderBy(value => value.Order.Value))
+                .Concat(longTerm).Cast<H264ReferencePicture?>().ToList();
+            List<H264ReferencePicture?> l1 = shortTerm.Where(value => value.Order.Value > order.Value)
+                .OrderBy(value => value.Order.Value)
+                .Concat(shortTerm.Where(value => value.Order.Value <= order.Value).OrderByDescending(value => value.Order.Value))
+                .Concat(longTerm).Cast<H264ReferencePicture?>().ToList();
+            if (l1.Count > 1 && l0.SequenceEqual(l1))
             {
                 (l1[0], l1[1]) = (l1[1], l1[0]);
             }
             return new H264BidirectionalReferences(
                 ModifyList(l0, header, header.ActiveReferencesL0, header.ReferenceModifications),
                 ModifyList(l1, header, header.ActiveReferencesL1, header.ReferenceModificationsL1));
-        }
-
-        private static List<H264ReferencePicture?> Combine(
-            List<H264ReferencePicture> first, List<H264ReferencePicture> second,
-            List<H264ReferencePicture> longTerm)
-        {
-            List<H264ReferencePicture?> result = new(first.Count + second.Count + longTerm.Count);
-            Append(result, first);
-            Append(result, second);
-            Append(result, longTerm);
-            return result;
-        }
-
-        private static void Append(List<H264ReferencePicture?> destination, List<H264ReferencePicture> source)
-        {
-            for (int index = 0; index < source.Count; index++)
-            {
-                destination.Add(source[index]);
-            }
-        }
-
-        private static bool SameReferences(List<H264ReferencePicture?> first, List<H264ReferencePicture?> second)
-        {
-            if (first.Count != second.Count)
-            {
-                return false;
-            }
-            for (int index = 0; index < first.Count; index++)
-            {
-                if (!Equals(first[index], second[index]))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private static void InsertLongTerm(List<H264ReferencePicture> list, H264ReferencePicture value)
-        {
-            int index = 0;
-            int longTermIndex = value.LongTermIndex!.Value;
-            while (index < list.Count && list[index].LongTermIndex!.Value <= longTermIndex)
-            {
-                index++;
-            }
-            list.Insert(index, value);
-        }
-
-        private static void InsertAscending(List<H264ReferencePicture> list, H264ReferencePicture value)
-        {
-            int index = 0;
-            while (index < list.Count && list[index].Order.Value <= value.Order.Value)
-            {
-                index++;
-            }
-            list.Insert(index, value);
-        }
-
-        private static void InsertDescending(List<H264ReferencePicture> list, H264ReferencePicture value)
-        {
-            int index = 0;
-            while (index < list.Count && list[index].Order.Value >= value.Order.Value)
-            {
-                index++;
-            }
-            list.Insert(index, value);
         }
 
         private static IReadOnlyList<H264ReferencePicture?> ModifyList(List<H264ReferencePicture?> list,

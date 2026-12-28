@@ -9,15 +9,7 @@ namespace Mediana.Codecs.H264
             ref int maximumLongTerm, ref int? currentLongTerm, ref int frameNumber)
         {
             IReadOnlyList<H264MemoryOperation> operations = header.MemoryOperations;
-            bool hasReset = false;
-            bool hasReordering = false;
-            for (int index = 0; index < operations.Count; index++)
-            {
-                int operation = operations[index].Operation;
-                hasReset |= operation == 5;
-                hasReordering |= operation is 1 or 2 or 3;
-            }
-            if (hasReset && hasReordering)
+            if (operations.Any(value => value.Operation == 5) && operations.Any(value => value.Operation is 1 or 2 or 3))
             {
                 throw new InvalidDataException("H.264 reference reset cannot be combined with operations 1 through 3.");
             }
@@ -122,17 +114,8 @@ namespace Mediana.Codecs.H264
                 return;
             }
             IReadOnlyList<H264MemoryOperation> operations = numbering.Header.MemoryOperations;
-            bool hasComplementaryAssignment = false;
-            for (int index = 0; index < operations.Count; index++)
-            {
-                H264MemoryOperation operation = operations[index];
-                if (operation.Operation == 6 && operation.LongTermFrameIndex == longTermIndex)
-                {
-                    hasComplementaryAssignment = true;
-                    break;
-                }
-            }
-            if (selected.FrameIdentity == currentIdentity && !hasComplementaryAssignment)
+            if (selected.FrameIdentity == currentIdentity &&
+                !operations.Any(operation => operation.Operation == 6 && operation.LongTermFrameIndex == longTermIndex))
             {
                 throw new InvalidDataException("H.264 long-term assignment must include the complementary current field.");
             }
@@ -141,18 +124,8 @@ namespace Mediana.Codecs.H264
                 if (companion.FrameIdentity == selected.FrameIdentity && companion != selected && companion.LongTermIndex != longTermIndex)
                 {
                     int difference = numbering.CurrentPictureNumber - numbering.ShortTerm(companion) - 1;
-                    bool hasFieldAssignment = false;
-                    for (int index = 0; index < operations.Count; index++)
-                    {
-                        H264MemoryOperation operation = operations[index];
-                        if (operation.Operation == 3 && operation.DifferenceMinusOne == difference &&
-                            operation.LongTermFrameIndex == longTermIndex)
-                        {
-                            hasFieldAssignment = true;
-                            break;
-                        }
-                    }
-                    if (!hasFieldAssignment)
+                    if (!operations.Any(operation => operation.Operation == 3 && operation.DifferenceMinusOne == difference &&
+                        operation.LongTermFrameIndex == longTermIndex))
                     {
                         throw new InvalidDataException("H.264 long-term assignment must include both complementary reference fields.");
                     }
@@ -160,30 +133,12 @@ namespace Mediana.Codecs.H264
             }
         }
 
-        private static H264ReferencePicture FindShort(IReadOnlyList<H264ReferencePicture> list, int number, H264ReferenceNumbering numbering)
-        {
-            for (int index = 0; index < list.Count; index++)
-            {
-                H264ReferencePicture value = list[index];
-                if (value.LongTermIndex is null && numbering.ShortTerm(value) == number)
-                {
-                    return value;
-                }
-            }
-            throw new InvalidDataException("The H.264 short-term reference picture is missing.");
-        }
+        private static H264ReferencePicture FindShort(IEnumerable<H264ReferencePicture> list, int number, H264ReferenceNumbering numbering) =>
+            list.FirstOrDefault(value => value.LongTermIndex is null && numbering.ShortTerm(value) == number)
+            ?? throw new InvalidDataException("The H.264 short-term reference picture is missing.");
 
-        private static H264ReferencePicture FindLong(IReadOnlyList<H264ReferencePicture> list, int number, H264ReferenceNumbering numbering)
-        {
-            for (int index = 0; index < list.Count; index++)
-            {
-                H264ReferencePicture value = list[index];
-                if (value.LongTermIndex is not null && numbering.LongTerm(value) == number)
-                {
-                    return value;
-                }
-            }
-            throw new InvalidDataException("The H.264 long-term reference picture is missing.");
-        }
+        private static H264ReferencePicture FindLong(IEnumerable<H264ReferencePicture> list, int number, H264ReferenceNumbering numbering) =>
+            list.FirstOrDefault(value => value.LongTermIndex is not null && numbering.LongTerm(value) == number)
+            ?? throw new InvalidDataException("The H.264 long-term reference picture is missing.");
     }
 }
