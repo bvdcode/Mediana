@@ -18,7 +18,7 @@ namespace Mediana.Codecs.H264
         public H264MotionSample MotionAt(H264ReferenceList list, int x, int y)
         {
             Span<byte> motion = MotionStorage(list);
-            ReadOnlySpan<byte> modes = Modes;
+            ReadOnlySpan<byte> modes = lumaModes.Span;
             if (!IsInCurrentSlice(x, y))
             {
                 return new H264MotionSample(false, -1, 0, 0);
@@ -34,14 +34,14 @@ namespace Mediana.Codecs.H264
         internal H264MotionSample NeighbourMotionAt(H264ReferenceList list, H264MotionLocation location)
         {
             int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
-            return location.Scale(ReadMotion(MotionStorage(list), Modes, index));
+            return location.Scale(ReadMotion(MotionStorage(list), lumaModes.Span, index));
         }
 
         internal (H264MotionSample L0, H264MotionSample L1) NeighbourMotionPair(int currentX, int currentY, int x, int y)
         {
             H264MotionLocation location = LocateMotion(currentX, currentY, x, y);
             int index = location.Available ? BlockIndex(0, location.X, location.Y) : -1;
-            ReadOnlySpan<byte> modes = Modes;
+            ReadOnlySpan<byte> modes = lumaModes.Span;
             H264MotionSample past = ReadMotion(MotionStorage(H264ReferenceList.L0), modes, index);
             H264MotionSample future = ReadMotion(MotionStorage(H264ReferenceList.L1), modes, index);
             return (location.Scale(past), location.Scale(future));
@@ -73,7 +73,7 @@ namespace Mediana.Codecs.H264
         internal H264RasterMotion ReadRasterMotion()
         {
             ReadOnlySpan<byte> state = MotionStorage(H264ReferenceList.L0);
-            return new(Width, Height, FirstMacroblock, Modes, state[..lumaBlocks],
+            return new(Width, Height, FirstMacroblock, lumaModes.Span, state[..lumaBlocks],
                 new H264StoredMotion(state[lumaBlocks..], lumaBlocks, motionComponentBytes == sizeof(int)));
         }
 
@@ -101,7 +101,7 @@ namespace Mediana.Codecs.H264
             Span<byte> motion = MotionStorage(list);
             Span<byte> indices = motion[..lumaBlocks];
             byte indexValue = reference == -1 ? byte.MaxValue : (byte)reference;
-            Span<byte> modes = Modes;
+            Span<byte> modes = lumaModes.Span;
             if (reference == -1)
             {
                 motionX = 0;
