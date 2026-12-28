@@ -154,6 +154,16 @@ namespace Mediana.Codecs
         public static int Sum16(Vector128<byte> left, Vector128<byte> right) => Total(Accumulate16(left, right));
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int Sum32(Vector256<byte> left, Vector256<byte> right)
+        {
+            if (Avx2.IsSupported)
+            {
+                return Total(Avx2.SumAbsoluteDifferences(left, right));
+            }
+            return Sum16(left.GetLower(), right.GetLower()) + Sum16(left.GetUpper(), right.GetUpper());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Vector128<ushort> Accumulate16(Vector128<byte> left, Vector128<byte> right)
         {
             if (Sse2.IsSupported)

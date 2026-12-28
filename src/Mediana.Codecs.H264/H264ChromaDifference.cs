@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.H264
 {
@@ -76,10 +77,37 @@ namespace Mediana.Codecs.H264
 
         private static int Integer(ReadOnlySpan<byte> u, ReadOnlySpan<byte> v, int stride, ReadOnlySpan<byte> source, int stop)
         {
+            if (Avx2.IsSupported)
+            {
+                return IntegerAvx2(u, v, stride, source, stop);
+            }
+
             int error = 0;
+            ReadOnlySpan<byte> secondSource = source[64..];
             for (int row = 0; row < 8; row++)
             {
-                error += BlockDifference.Sum16(ReadPair(source, source[64..], row * 8), ReadPair(u, v, row * stride));
+                error += BlockDifference.Sum16(ReadPair(source, secondSource, row * 8), ReadPair(u, v, row * stride));
+                if (error > stop)
+                {
+                    break;
+                }
+            }
+            return error;
+        }
+
+        private static int IntegerAvx2(ReadOnlySpan<byte> u, ReadOnlySpan<byte> v, int stride,
+            ReadOnlySpan<byte> source, int stop)
+        {
+            int error = 0;
+            ReadOnlySpan<byte> secondSource = source[64..];
+            for (int row = 0; row < 8; row += 2)
+            {
+                Vector128<byte> sourceFirst = ReadPair(source, secondSource, row * 8);
+                Vector128<byte> sourceSecond = ReadPair(source, secondSource, (row + 1) * 8);
+                Vector128<byte> predictionFirst = ReadPair(u, v, row * stride);
+                Vector128<byte> predictionSecond = ReadPair(u, v, (row + 1) * stride);
+                error += BlockDifference.Sum32(Vector256.Create(sourceFirst, sourceSecond),
+                    Vector256.Create(predictionFirst, predictionSecond));
                 if (error > stop)
                 {
                     break;
