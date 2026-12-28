@@ -21,16 +21,7 @@ namespace Mediana.Codecs.H264
 
         private static IReadOnlyList<H264ReferencePicture> GetFrames(IReadOnlyList<H264ReferencePicture> list)
         {
-            bool allFrames = true;
-            for (int index = 0; index < list.Count; index++)
-            {
-                if (list[index].Structure != H264PictureStructure.Frame)
-                {
-                    allFrames = false;
-                    break;
-                }
-            }
-            if (allFrames)
+            if (list.All(value => value.Structure == H264PictureStructure.Frame))
             {
                 return list;
             }
@@ -43,18 +34,8 @@ namespace Mediana.Codecs.H264
                         frames.Add(reference);
                         break;
                     case H264PictureStructure.TopField:
-                        H264ReferencePicture? bottom = null;
-                        for (int index = 0; index < list.Count; index++)
-                        {
-                            H264ReferencePicture candidate = list[index];
-                            if (candidate.FrameIdentity == reference.FrameIdentity &&
-                                candidate.Structure == H264PictureStructure.BottomField &&
-                                candidate.LongTermIndex == reference.LongTermIndex)
-                            {
-                                bottom = candidate;
-                                break;
-                            }
-                        }
+                        H264ReferencePicture? bottom = list.FirstOrDefault(value => value.FrameIdentity == reference.FrameIdentity &&
+                            value.Structure == H264PictureStructure.BottomField && value.LongTermIndex == reference.LongTermIndex);
                         if (bottom is not null)
                         {
                             frames.Add(H264ReferencePicture.GetFrame(reference, bottom));
@@ -74,7 +55,7 @@ namespace Mediana.Codecs.H264
             for (int index = 0; index < references.Count; index++)
             {
                 H264Picture? picture = references[index].DecodedPicture;
-                if (picture is null || ContainsPicture(remaining, picture))
+                if (picture is null || remaining.Any(value => ReferenceEquals(value.DecodedPicture, picture)))
                 {
                     continue;
                 }
@@ -92,18 +73,6 @@ namespace Mediana.Codecs.H264
                     picture.Dispose();
                 }
             }
-        }
-
-        private static bool ContainsPicture(IReadOnlyList<H264ReferencePicture> references, H264Picture picture)
-        {
-            for (int index = 0; index < references.Count; index++)
-            {
-                if (ReferenceEquals(references[index].DecodedPicture, picture))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

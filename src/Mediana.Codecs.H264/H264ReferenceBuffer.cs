@@ -116,38 +116,22 @@ namespace Mediana.Codecs.H264
         private static void ApplySlidingWindow(List<H264ReferencePicture> next, H264SequenceParameterSet sequence,
             int frameNumber, H264PictureIdentity currentIdentity)
         {
-            int shortTermCount = 0;
-            int oldestIndex = -1;
-            int oldestNumber = int.MaxValue;
-            for (int index = 0; index < next.Count; index++)
-            {
-                H264ReferencePicture value = next[index];
-                if (value.LongTermIndex is not null)
-                {
-                    continue;
-                }
-                if (value.FrameIdentity == currentIdentity)
-                {
-                    return;
-                }
-                shortTermCount++;
-                int pictureNumber = value.PictureNumber(frameNumber, 1 << sequence.FrameNumberBits);
-                if (pictureNumber < oldestNumber)
-                {
-                    oldestNumber = pictureNumber;
-                    oldestIndex = index;
-                }
-            }
-            if (shortTermCount < Math.Max(sequence.ReferenceFrames, 1))
+            if (next.Any(value => value.FrameIdentity == currentIdentity && value.LongTermIndex is null))
             {
                 return;
             }
-            if (oldestIndex < 0)
+            if (CountFrames(next) < Math.Max(sequence.ReferenceFrames, 1))
+            {
+                return;
+            }
+            int maximumNumber = 1 << sequence.FrameNumberBits;
+            H264ReferencePicture? oldest = next.Where(value => value.LongTermIndex is null)
+                .MinBy(value => value.PictureNumber(frameNumber, maximumNumber));
+            if (oldest is null)
             {
                 throw new InvalidDataException("The H.264 sliding window has no short-term picture to release.");
             }
-            H264PictureIdentity oldestIdentity = next[oldestIndex].FrameIdentity;
-            next.RemoveAll(value => value.FrameIdentity == oldestIdentity);
+            next.RemoveAll(value => value.FrameIdentity == oldest.FrameIdentity);
         }
 
         private static void ValidateReferences(List<H264ReferencePicture> next, H264SliceHeader header)
