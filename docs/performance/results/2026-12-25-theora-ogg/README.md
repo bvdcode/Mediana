@@ -1,33 +1,15 @@
 # Long Theora Ogg decoding
 
-This report adds a long Theora Ogg workload to the video performance matrix.
-The input contains 1,440 1280×720 frames at 24 fps, or 60 seconds of video.
-Mediana and FFmpeg 6.1.1 decoded the complete first video track to framehash
-records in fresh processes pinned to logical CPUs 2 and 4. Three runs were
-collected for each engine.
-
-The input file is identified by SHA-256 in [metadata.json](metadata.json).
-Mediana used the Native AOT comparison consumer from revision
-`ded40ed960307270c0e82ca50c2d772260606bc2`. The reference used FFmpeg 6.1.1
-with raw `yuv420p` output and one video worker thread. Process CPU time,
-elapsed time and peak resident memory were recorded for the complete decode.
+This report measures the complete 60-second Theora Ogg input with 1,440 1280×720 frames at 24 fps. Mediana and FFmpeg 6.1.1 decoded the complete first video track to framehash records in five fresh processes pinned to logical CPUs 2 and 4.
 
 | Codec | Reference CPU / elapsed / peak RSS | Mediana CPU / elapsed / peak RSS | CPU Δ | Elapsed Δ | Peak RSS Δ |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Theora | 8.205 s / 6.376 s / 78.8 MB | 9.525 s / 11.317 s / 35.0 MB | +16.1% | +77.5% | −55.6% |
+| Theora | 6.690 s / 5.078 s / 75.9 MiB | 8.118 s / 7.828 s / 66.6 MiB | +21.3% | +54.2% | −12.3% |
 
-Every run produced 1,440 frames. The visible SHA-256 value for every frame
-matched the FFmpeg output. Both framehash files used the 1/24 clock, so all
-presentation timestamps and durations matched exactly. Raw process records are
-in [measurements.jsonl](measurements.jsonl), and frame-level validation is in
-[validation.jsonl](validation.jsonl).
+Every run produced 1,440 frames. The visible SHA-256 value for every frame matched the FFmpeg output. Both framehash files used the 1/24 clock, so all presentation timestamps and durations matched exactly. Raw process records are in [measurements.jsonl](measurements.jsonl), frame-level validation is in [validation.jsonl](validation.jsonl), and input identity is in [metadata.json](metadata.json).
 
-Theora retains a significant elapsed-time gap while using less resident memory.
-The result is now a measured workload for future optimization work.
+Mediana remains slower in elapsed time while using less resident memory. This rerun replaces the older three-run JIT record with five fresh measurements at the current revision.
 
 ## Reproduction
 
-Build the Native AOT comparison consumer from the recorded revision and run
-`video-corpus` against the Ogg input. Use the FFmpeg command recorded in
-[metadata.json](metadata.json), pin both processes to two logical CPUs, and
-repeat the case three times. Compare the framehash rows and their time bases.
+Build the comparison consumer in Release and run `video-corpus` against the Ogg input. Use the FFmpeg command recorded in [metadata.json](metadata.json), pin both processes to logical CPUs 2 and 4, and repeat the case five times. Compare the framehash rows and their time bases.
