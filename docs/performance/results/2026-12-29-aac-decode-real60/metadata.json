@@ -1,0 +1,16 @@
+{
+  "case": "aac-decode-real60",
+  "input_name": "aac-real60.m4a",
+  "input_sha256": "aa80c1c577a07d3a9cdc6d5aee1d14a71cb6dc989158d845479b8fecdc98019f",
+  "input_bytes": 3298982,
+  "source_construction": "The first 60 seconds of a real 596-second six-channel AAC-LC M4A corpus input copied without re-encoding.",
+  "duration_seconds": 60.010667,
+  "sample_rate": 48000,
+  "channels": 6,
+  "samples_per_channel": 2880512,
+  "alternative": "FFmpeg 6.1.1 native AAC decoder, Float32 interleaved PCM output",
+  "mediana": "Release Native AOT operation consumer with the AAC decoder registered in the benchmark consumer",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes per engine pinned to logical CPU 0, warm filesystem cache",
+  "quality": "The decoders produce the same sample count. Their floating-point samples are not byte-identical, with 33.54 dB sample SNR, 0.09800 maximum absolute difference and 0.0003934 RMSE.",
+  "validation": "All output files contain 69,132,288 bytes of interleaved Float32 PCM."
+}
