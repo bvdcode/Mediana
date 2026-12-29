@@ -4,6 +4,7 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Mediana.Codecs.Aac;
 using Mediana.Codecs.Ac3;
 using Mediana.Codecs.Alac;
 using Mediana.Codecs.Dts;
@@ -33,6 +34,7 @@ namespace Mediana.OperationComparison
             MediaEngine engine = new MediaEngineBuilder().AddContainer(new Mp4ReaderFactory())
                 .AddContainer(new MatroskaReaderFactory()).AddContainer(new OggReaderFactory(oggOptions))
                 .AddContainer(new Ac3ReaderFactory()).AddContainer(new FlacReaderFactory())
+                .AddAudioDecoder(new AacDecoderFactory())
                 .AddAudioDecoder(new AlacDecoderFactory()).AddAudioDecoder(new DtsDecoderFactory()).AddAudioDecoder(new FlacDecoderFactory())
                 .AddAudioDecoder(new Ac3DecoderFactory(applyDynamicRangeCompression: false))
                 .AddAudioDecoder(new Eac3DecoderFactory(applyDynamicRangeCompression: false))
