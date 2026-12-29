@@ -716,3 +716,4 @@ mp3-decode-real60,mp3-mpeg1,decode,60.024-second real 48 kHz stereo MP3 track to
 vorbis-decode-real60,ogg;vorbis,decode,60-second real 48 kHz stereo Vorbis Ogg track to interleaved Float32 PCM,FFmpeg 6.1.1 native Vorbis,heavy,results/2026-12-29-vorbis-decode-real60/README.md
 ac3-decode-real60,ac3-framing;ac3,decode,60-second real-derived 48 kHz six-channel AC-3 raw stream to interleaved Float32 PCM,FFmpeg 6.1.1 native AC-3,heavy,results/2026-12-29-ac3-decode-real60/README.md
 eac3-decode-real60,ac3-framing;eac3,decode,60-second real-derived 48 kHz six-channel E-AC-3 raw stream to interleaved Float32 PCM,FFmpeg 6.1.1 native E-AC-3,heavy,results/2026-12-29-eac3-decode-real60/README.md
+hevc-decode-real720p60-main10,mp4-classic;hevc-main10,decode,"60-second real-derived 1920×1080 HEVC Main 10 MP4 at 50 fps, 3,000 frames to native YUV420P10LE",FFmpeg 6.1.1 native HEVC,heavy,results/2026-12-29-hevc-decode-real720p60-main10/README.md
