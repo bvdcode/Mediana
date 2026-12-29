@@ -707,3 +707,4 @@ vp9-decode-residual-simd-720p60,webm-file;vp9-p0,decode,"Complete 1,440-frame 12
 audio-resampler-mono-ring,pcm-s16;mp3-mpeg1,process,"Complete 2,460-second stereo MP3 through mono downmix and 48-to-16 kHz resampling with contiguous mono history",FFmpeg 6.1.1 / libswresample,heavy,results/2026-12-29-audio-resampler-mono/README.md
 vp9-decode-noise-640x360,webm-file;vp9-p0,decode,"Complete 96-frame 640×360 VP9 Profile 0 noise WebM",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-29-vp9-noise/README.md
 theora-decode-noise-640x360,ogg;theora,decode,"Complete 96-frame 640×360 Theora noise Ogg",FFmpeg 6.1.1 Theora,ordinary,results/2026-12-29-theora-residual-simd/README.md
+av1-decode-real720p-loop20s,mp4-classic;av1-main,decode,"20-second 720x404 AV1 Main MP4 fixture at 30 fps, 600 frames, formed by repeating the real 60-frame fixture with stream copy",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-29-av1-decode-real720p-loop20s/README.md

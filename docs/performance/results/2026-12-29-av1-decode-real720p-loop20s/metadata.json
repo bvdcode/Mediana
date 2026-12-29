@@ -1,0 +1,18 @@
+{
+  "case": "av1-decode-real720p-loop20s",
+  "input_name": "av1-real720p-loop20s.mp4",
+  "input_sha256": "7799eefc27e4d943216255e515e69bf548d7ccad65e0d2d3b09cd0775f2d88f7",
+  "input_bytes": 156332,
+  "source_construction": "The 60-frame av1-real720p-reference.mp4 fixture repeated ten times with stream copy. This extends the fixture to 600 frames and 20 seconds without re-encoding.",
+  "frames": 600,
+  "width": 720,
+  "height": 404,
+  "frame_rate": "30/1",
+  "duration_seconds": 20.0,
+  "pixel_format": "yuv420p",
+  "alternative": "FFmpeg 6.1.1 with libdav1d, one thread, raw YUV420P output",
+  "mediana": "Release Native AOT operation consumer, automatic video corpus catalog",
+  "measurement_scope": "Linux wait4 direct-child accounting, ten fresh Mediana processes and five fresh FFmpeg processes pinned to logical CPU 0, warm filesystem cache",
+  "output_sha256": "31b9908b9dac69f1817c1854cd4a99fdd8d58ef3ea5593c0768601df043ee45d",
+  "validation": "All 600 decoded frames are byte-identical in raw YUV420P output"
+}
