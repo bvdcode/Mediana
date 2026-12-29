@@ -1,0 +1,47 @@
+{
+  "revision": "902eee73",
+  "baseline_revision": "45355d23",
+  "inputs": [
+    {
+      "case": "theora-decode-noise-640x360",
+      "input_name": "theora-noise.ogv",
+      "input_sha256": "b5aa2e88db4319f768fdad224d4f0e3d2b9431398344398db1200d5e34d76e18",
+      "input_bytes": 10436467,
+      "frames": 96,
+      "width": 640,
+      "height": 360,
+      "frame_rate": "24/1",
+      "duration_seconds": 4.0
+    },
+    {
+      "case": "theora-decode-corpus-720p60",
+      "input_name": "theora-720p-60s.ogv",
+      "input_sha256": "d9b0acb5df5238ecbe136644ffc2863b36db16b2bca6367cfc6a5fefcd059881",
+      "input_bytes": 26670000,
+      "frames": 1440,
+      "width": 1280,
+      "height": 720,
+      "frame_rate": "24/1",
+      "duration_seconds": 60.0
+    }
+  ],
+  "measurement_scope": "Five fresh Release Native AOT processes per variant, pinned to logical CPUs 2 and 4, complete framehash decode, warm filesystem cache",
+  "variants": {
+    "baseline": "Theora reconstruction before general residual SIMD",
+    "optimized": "Theora reconstruction with 8-pixel Vector128 residual blocks"
+  },
+  "commands": {
+    "mediana": "video-corpus <input> <output.framehash> 0",
+    "validation": "Compare complete framehash records, timestamps and durations for baseline and optimized outputs"
+  },
+  "quality": {
+    "noise_output_sha256": "1ffce56375fad8da41c2908f6d3cabef009029690ce8f1a345311d9013f45557",
+    "long_output_sha256": "421efea26436a99a686994c38664f8363385c4e68ea6fb62a66c1e4f76471612",
+    "baseline_optimized_identical": true,
+    "ffmpeg_framehash_match": true,
+    "ffmpeg_validation_reports": [
+      "results/2026-12-29-theora-noise/README.md",
+      "results/2026-12-25-theora-ogg/README.md"
+    ]
+  }
+}
