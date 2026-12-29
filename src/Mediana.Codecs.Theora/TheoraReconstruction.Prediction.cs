@@ -84,6 +84,22 @@ namespace Mediana.Codecs.Theora
                 }
                 return;
             }
+            if (Vector128.IsHardwareAccelerated)
+            {
+                Vector128<short> minimum = Vector128<short>.Zero;
+                Vector128<short> maximum = Vector128.Create((short)255);
+                for (int i = 0; i < 8; i++)
+                {
+                    Span<byte> destination = target.Slice(row - i * width, 8);
+                    Vector128<byte> input = Vector64.LoadUnsafe(ref MemoryMarshal.GetReference(destination)).ToVector128();
+                    Vector128<short> pixels = Vector128.WidenLower(input).AsInt16();
+                    Vector128<short> values = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(residual), (nuint)(i * 8));
+                    values = Vector128.Min(Vector128.Max(pixels + values, minimum), maximum);
+                    Vector128.Narrow(values.AsUInt16(), Vector128<ushort>.Zero).GetLower()
+                        .StoreUnsafe(ref MemoryMarshal.GetReference(destination));
+                }
+                return;
+            }
             for (int i = 0; i < 8; i++)
             {
                 for (int c = 0; c < 8; c++)
