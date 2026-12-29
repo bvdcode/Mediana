@@ -191,11 +191,10 @@ namespace Mediana.Images.Heif.Container
                     throw new InvalidDataException("Duplicate ICC colour profile.");
                 }
 
-                if (reader.Remaining == 0)
+                if (reader.Remaining != 0)
                 {
-                    throw new InvalidDataException("Empty ICC colour profile.");
+                    IccDescription = new IccColorDescription(reader.Bytes(reader.Remaining).Span, type == HeifBox.Code("rICC"));
                 }
-                IccDescription = new IccColorDescription(reader.Bytes(reader.Remaining).Span, type == HeifBox.Code("rICC"));
             }
             else
             {

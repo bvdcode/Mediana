@@ -79,6 +79,110 @@ namespace Mediana.Tests
         }
 
         [Fact]
+        public async Task EmptyIccPropertyIsIgnoredWhenNclxIsPresent()
+        {
+            string path = "/storage/heic-samples/ente/IMG_8606_rotate_90_cw_contains_text.HEIC";
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            using FileStream input = File.OpenRead(path);
+            MediaInfo info = await MediaFile.ProbeAsync(input);
+            Assert.NotNull(info.Image);
+            Assert.DoesNotContain(info.Image.Metadata.Properties, property => property.Namespace == "icc");
+            Assert.Equal(0, input.Position);
+            using MemoryStream output = new();
+            VisualExportResult result = await MediaFile.ExtractFrameAsync(input, output, options: new()
+            {
+                MaximumWidth = 64,
+                MaximumHeight = 64,
+                BufferBudgetBytes = 512L * 1024 * 1024
+            });
+            Assert.InRange(result.Width, 1, 64);
+            Assert.InRange(result.Height, 1, 64);
+            Assert.Equal(0, input.Position);
+        }
+
+        [Fact]
+        public async Task RealHeicCorpusOpensThroughMediaFileAndPreservesDisplayGeometry()
+        {
+            string root = "/storage/heic-samples";
+            if (!Directory.Exists(root))
+            {
+                return;
+            }
+
+            string[] paths = [
+                "ente/1718_rotate_90_cw.HEIC", "ente/7765_horizontal_normal.HEIC",
+                "ente/7949_mirror_horizontal_rotate_270_cw.HEIC", "ente/IMG_8606_rotate_90_cw_contains_text.HEIC",
+                "ente/IMG_0682_pano.HEIC", "libheif/rainbow-451x461.heic", "libheif/clap_cropped.heic",
+                "libheif/with-alpha-512x512.heic", "heic-fyi/valid/alpha-transparency.heic",
+                "heic-fyi/valid/basic-8bit-srgb.heic", "heic-fyi/valid/chroma-420.heic",
+                "heic-fyi/valid/chroma-444.heic", "heic-fyi/valid/depth-map.heic",
+                "heic-fyi/valid/display-p3-10bit.heic", "heic-fyi/valid/exif-gps-date.heic",
+                "heic-fyi/valid/generic-mif1-brand.heif", "heic-fyi/valid/greyscale-monochrome.heic",
+                "heic-fyi/valid/grid-12mp-512px-tiles.heic", "heic-fyi/valid/hdr-pq-10bit-bt2020.heic",
+                "heic-fyi/valid/large-48mp-grid.heic",
+                "heic-fyi/valid/multi-image-burst.heic", "heic-fyi/valid/orientation-1.heic",
+                "heic-fyi/valid/orientation-2.heic", "heic-fyi/valid/orientation-3.heic",
+                "heic-fyi/valid/orientation-4.heic", "heic-fyi/valid/orientation-5.heic",
+                "heic-fyi/valid/orientation-6.heic", "heic-fyi/valid/orientation-7.heic",
+                "heic-fyi/valid/orientation-8.heic", "heic-fyi/valid/thumbnail-embedded.heic"
+            ];
+            long standardBudget = 256L * 1024 * 1024;
+            long largeBudget = 512L * 1024 * 1024;
+            int processed = 0;
+            foreach (string relativePath in paths)
+            {
+                string path = Path.Combine(root, relativePath);
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                long budget = relativePath.EndsWith("IMG_0682_pano.HEIC", StringComparison.Ordinal)
+                    || relativePath.EndsWith("large-48mp-grid.heic", StringComparison.Ordinal)
+                    ? largeBudget : standardBudget;
+                using FileStream input = File.OpenRead(path);
+                MediaInfo info = await MediaFile.ProbeAsync(input, new MediaOpenOptions { BufferBudgetBytes = budget });
+                Assert.NotNull(info.Image);
+                Assert.True(info.Image.Width > 0);
+                Assert.True(info.Image.Height > 0);
+                using MemoryStream output = new();
+                VisualExportResult result = await MediaFile.ExtractFrameAsync(input, output, options: new()
+                {
+                    MaximumWidth = 256,
+                    MaximumHeight = 256,
+                    BufferBudgetBytes = budget
+                });
+                Assert.InRange(result.Width, 1, 256);
+                Assert.InRange(result.Height, 1, 256);
+                Assert.InRange(Math.Abs((long)result.Width * info.Image.Height - (long)result.Height * info.Image.Width),
+                    0, Math.Max(info.Image.Width, info.Image.Height));
+                Assert.Equal(0, input.Position);
+                processed++;
+            }
+            Assert.Equal(paths.Length, processed);
+        }
+
+        [Fact]
+        public async Task DamagedHeicCorpusRemainsRejected()
+        {
+            string root = "/storage/heic-samples/heic-fyi/negative";
+            if (!Directory.Exists(root))
+            {
+                return;
+            }
+
+            foreach (string name in new[] { "broken-truncated.heic", "broken-ftyp.heic" })
+            {
+                using FileStream input = File.OpenRead(Path.Combine(root, name));
+                await Assert.ThrowsAnyAsync<Exception>(() => MediaFile.ExtractFrameAsync(input, Stream.Null));
+            }
+        }
+
+        [Fact]
         public async Task OwnsInputAndIndependentConcurrentOutput()
         {
             byte[] data = await File.ReadAllBytesAsync(Path.Combine(Root, "grid-alpha.heic"));
