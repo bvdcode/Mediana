@@ -1,0 +1,17 @@
+{
+  "case": "flac-decode-real596s",
+  "input_name": "soundtrack.flac",
+  "input_sha256": "53f1fbdf38c0d27f9186b14ca119cd722751dbd1b6b6fee2318b9d3f68dfd125",
+  "input_bytes": 36876830,
+  "source_construction": "A complete real 596.48-second stereo FLAC corpus input copied without re-encoding.",
+  "duration_seconds": 596.48,
+  "sample_rate": 48000,
+  "channels": 2,
+  "alternative": "FFmpeg 6.1.1 native FLAC decoder, signed 32-bit little-endian PCM output",
+  "mediana": "Release Native AOT operation consumer with FLAC container and decoder registered in the benchmark consumer",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes per engine pinned to logical CPU 0, warm filesystem cache",
+  "quality": "All output bytes are identical between Mediana and FFmpeg.",
+  "validation": "Both engines produce 229,048,320 bytes of interleaved signed 32-bit PCM, with identical SHA-256.",
+  "bits_per_sample": 16,
+  "samples_per_channel": 28631040
+}
