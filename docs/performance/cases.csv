@@ -17,22 +17,22 @@ hls-cold-transcode-indexed-portrait-integer-compact-1080p-ecores,mp4-classic;avc
 hls-cold-transcode-indexed-portrait-integer-compact-scaled-720p-ecores,mp4-classic;avc-main;hls-fmp4,process,"Cold 6 s AVC/AAC MP4 to fMP4 HLS with indexed closed GOPs and Fast CABAC. Phone, 1080×1920 to 720×1280 at 30 fps on E cores 8 and 9, full-pixel luma search without fractional reference planes",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-02-hls-indexed/README.md
 hls-cold-transcode-indexed-portrait-scaled-720p-ecores,mp4-classic;avc-main;hls-fmp4,process,"Cold 6 s AVC/AAC MP4 to fMP4 HLS with indexed closed GOPs and Fast CABAC. Phone, 1080×1920 to 720×1280 at 30 fps on E cores 8 and 9",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-02-hls-indexed/README.md
 hls-cold-transcode-indexed-portrait-scaled-720p-pcores,mp4-classic;avc-main;hls-fmp4,process,"Cold 6 s AVC/AAC MP4 to fMP4 HLS with indexed closed GOPs and Fast CABAC. Phone, 1080×1920 to 720×1280 at 30 fps on two P cores",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-02-hls-indexed/README.md
-heic-photo-12mp,heif-wrapper;heic-main,decode,12 MP real photograph to source-color RGBA8 (no ICC transform); nearest-neighbor chroma,libheif + libde265,ordinary,
-heic-photo-200mp,heif-wrapper;heic-main,decode,199.76 MP real tiled photograph to source-color RGBA8 (no ICC transform); nearest-neighbor chroma,libheif + libde265,heavy,
+heic-photo-12mp,heif-wrapper;heic-main,decode,12 MP real photograph to source-color RGBA8 (no ICC transform); nearest-neighbor chroma,libheif + libde265,ordinary,results/2026-12-01-refresh/README.md
+heic-photo-200mp,heif-wrapper;heic-main,decode,199.76 MP real tiled photograph to source-color RGBA8 (no ICC transform); nearest-neighbor chroma,libheif + libde265,heavy,results/2026-12-01-refresh/README.md
 heic-preview,heif-wrapper;heic-main,decode,Real ICC-profiled photograph to full-size PNG,libheif + libde265 / heif-convert,ordinary,results/2026-11-06/README.md
-jpeg-photo,jpeg-baseline,decode,2560-square baseline JPEG photograph to PNG,libjpeg-turbo 3.2.0 / Pillow 13.0.0,ordinary,
-jpeg-photo-progressive,jpeg-progressive,decode,2560-square progressive JPEG photograph to PNG,libjpeg-turbo 3.2.0 / Pillow 13.0.0,ordinary,
-png-large,png-alpha,decode,2560-square noninterlaced RGBA photograph to PNG,FFmpeg,heavy,
-webp-still,webp-lossy,decode,2560-square lossy VP8 photograph to PNG,libwebp 1.6.0 / Pillow,ordinary,
-webp-still-lossless,webp-lossless;webp-extended,decode,2560-square lossless VP8L photograph with alpha to PNG,libwebp 1.6.0 / Pillow,ordinary,
-webp-animation,webp-animation,decode,All 177 composited RGBA frames of a 512-square lossless animation,libwebp 1.3.2,heavy,
+jpeg-photo,jpeg-baseline,decode,2560-square baseline JPEG photograph to PNG,libjpeg-turbo 3.2.0 / Pillow 13.0.0,ordinary,results/2026-12-01-refresh/README.md
+jpeg-photo-progressive,jpeg-progressive,decode,2560-square progressive JPEG photograph to PNG,libjpeg-turbo 3.2.0 / Pillow 13.0.0,ordinary,results/2026-12-01-refresh/README.md
+png-large,png-alpha,decode,2560-square noninterlaced RGBA photograph to PNG,FFmpeg,heavy,results/2026-12-01-refresh/README.md
+webp-still,webp-lossy,decode,2560-square lossy VP8 photograph to PNG,libwebp 1.6.0 / Pillow,ordinary,results/2026-12-01-refresh/README.md
+webp-still-lossless,webp-lossless;webp-extended,decode,2560-square lossless VP8L photograph with alpha to PNG,libwebp 1.6.0 / Pillow,ordinary,results/2026-12-01-refresh/README.md
+webp-animation,webp-animation,decode,All 177 composited RGBA frames of a 512-square lossless animation,libwebp 1.3.2,heavy,results/2026-12-01-refresh/README.md
 webp-encode,webp-lossless,encode,2560-square photograph with alpha to lossless WebP,libwebp 1.3.2 / cwebp,ordinary,../../benchmarks/Mediana.WebpBenchmarks/README.md
-webp-encode-lossy,webp-lossy;webp-extended,encode,2560-square photograph with alpha to lossy WebP; quality setting 75; source error and size measured,libwebp 1.3.2 / cwebp,ordinary,
-raster-pages,tiff-lzw,decode,Complete single-page 2560-square RGB LZW TIFF to PNG,FFmpeg,ordinary,
-jp2-scan,jp2-wrapper;j2k-reversible,decode,2560-square 8-bit reversible JP2 photograph with 512-square tiles,OpenJPEG 2.5.0,heavy,
-jbig2-scan,jbig2-sequential,process,Complete 2048x3072 monochrome MMR text/rule page to PNG,jbig2dec 0.20,heavy,
-flac-track,flac-native;flac-codec,decode,Complete 596-second stereo film soundtrack to PCM16 WAVE,FFmpeg,ordinary,
-flac-sustained,flac-native;flac-codec,decode,Complete 10-minute stereo stress stream to PCM16 WAVE,FFmpeg,heavy,
+webp-encode-lossy,webp-lossy;webp-extended,encode,2560-square photograph with alpha to lossy WebP; quality setting 75; source error and size measured,libwebp 1.3.2 / cwebp,ordinary,results/2026-12-01-refresh/README.md
+raster-pages,tiff-lzw,decode,Complete single-page 2560-square RGB LZW TIFF to PNG,FFmpeg,ordinary,results/2026-12-01-refresh/README.md
+jp2-scan,jp2-wrapper;j2k-reversible,decode,2560-square 8-bit reversible JP2 photograph with 512-square tiles,OpenJPEG 2.5.0,heavy,results/2026-12-01-refresh/README.md
+jbig2-scan,jbig2-sequential,process,Complete 2048x3072 monochrome MMR text/rule page to PNG,jbig2dec 0.20,heavy,results/2026-12-01-jbig2/README.md
+flac-track,flac-native;flac-codec,decode,Complete 596-second stereo film soundtrack to PCM16 WAVE,FFmpeg,ordinary,results/2026-12-01-refresh/README.md
+flac-sustained,flac-native;flac-codec,decode,Complete 10-minute stereo stress stream to PCM16 WAVE,FFmpeg,heavy,results/2026-12-01-refresh/README.md
 flac-decode-ogg,ogg-flac;flac-codec,decode,Complete 84.6-second stereo FLAC-in-Ogg music track to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-flac-word-reader/README.md
 flac-decode-ogg-192k,ogg-flac;flac-codec,decode,Complete 192 kHz stereo 24-bit FLAC bitstream in Ogg to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-flac-word-reader/README.md
 flac-decode-ogg-24bit,ogg-flac;flac-codec,decode,Complete 48 kHz stereo 24-bit FATE FLAC bitstream in Ogg to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-flac-word-reader/README.md
@@ -45,29 +45,29 @@ flac-decode-native-six-channel,flac-native;flac-codec,decode,Complete 20-second 
 flac-decode-ogg-legacy,ogg-flac-legacy,decode,Complete 126.6-second stereo legacy FLAC-in-Ogg track to native PCM,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac-legacy/README.md
 flac-decode-ogg-legacy-shared-page,ogg-flac-legacy,decode,Complete 205.5-second stereo legacy Ogg FLAC with metadata and audio on the same page,FFmpeg 6.1.1 FLAC,ordinary,results/2026-12-10-ogg-flac-legacy/README.md
 flac-encode-ogg,ogg-flac;flac-codec,encode,FFmpeg Samples Dungeon stereo PCM16 to FLAC in Ogg with exact decoded PCM,FFmpeg 6.1.1 FLAC level 5,ordinary,results/2026-12-10-flac-ogg-encode/README.md
-mp3-long,mp3-file;mp3-mpeg1,decode,Complete 2460.096-second 48 kHz stereo MP3 CBR film soundtrack to PCM16 WAVE,FFmpeg,heavy,
-aac-multichannel,mp4-classic;aac-lc,decode,Complete 596-second AAC-LC 5.1 soundtrack in M4A to PCM16 WAVE,FFmpeg,heavy,
-audio-resample,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; mono downmix and 48-to-16 kHz resampling,FFmpeg / libswresample,heavy,
+mp3-long,mp3-file;mp3-mpeg1,decode,Complete 2460.096-second 48 kHz stereo MP3 CBR film soundtrack to PCM16 WAVE,FFmpeg,heavy,results/2026-12-01-refresh/README.md
+aac-multichannel,mp4-classic;aac-lc,decode,Complete 596-second AAC-LC 5.1 soundtrack in M4A to PCM16 WAVE,FFmpeg,heavy,results/2026-12-01-refresh/README.md
+audio-resample,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; mono downmix and 48-to-16 kHz resampling,FFmpeg / libswresample,heavy,results/2026-12-01-refresh/README.md
 audio-resample-interior-window,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; ring-indexed interior convolution for mono 48-to-16 kHz resampling,FFmpeg / libswresample,heavy,results/2026-12-26-audio-resampler-interior/README.md
 audio-resample-interior-and-float32,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; ring-indexed convolution and direct interleaved Float32 input copy,FFmpeg / libswresample,heavy,results/2026-12-26-audio-resampler-interior-and-float32/README.md
 audio-mixer-float32,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo CBR MP3; direct interleaved Float32 channel matrix for mono downmix,FFmpeg / libswresample,heavy,results/2026-12-26-audio-mixer-float32/README.md
-avc-decode-30m,mp4-classic;avc-main,decode,All 43201 frames of a 30-minute 720p video; native YUV decoding plus per-frame SHA-256,FFmpeg,heavy,
+avc-decode-30m,mp4-classic;avc-main,decode,All 43201 frames of a 30-minute 720p video; native YUV decoding plus per-frame SHA-256,FFmpeg,heavy,results/2026-12-01-refresh/README.md
 avc-transcode-30m,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode; 10 Mbit/s target,FFmpeg / libx264,heavy,../h264-hd-encoding.md
 avc-transcode-30m-spatial,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode with spatial P-macroblock analysis; 10 Mbit/s target,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-01-sustained-avc/README.md
 avc-transcode-30m-integer-motion,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode with integer motion refinement limits; 10 Mbit/s target,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-01-sustained-avc/README.md
 avc-transcode-30m-residual-mask,avc-constrained-baseline;mpeg-ts,encode,Complete 30-minute 720p24 video-only Baseline/CAVLC transcode with residual masks; 10 Mbit/s target,FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-10-sustained-avc-cavlc/README.md
 avc-fast-cabac-transcode-30m,avc-main;mpeg-ts,encode,Complete 30-minute 720p24 video-only Fast CABAC transcode with independent GOPs and comparable decoded PSNR,FFmpeg / libx264 veryfast,heavy,results/2026-12-01-sustained-avc/README.md
-remux-hls,mp4-classic;mpeg-ts,write,Complete 30-minute AVC/AAC MP4 to MPEG-TS stream copy,FFmpeg,heavy,
-hls-segment-30m,hls-ts-vod;mpeg-ts,write,Complete 30-minute AVC/AAC VOD segmentation; playlist and every MPEG-TS segment,FFmpeg,heavy,
-pdf-page,pdf-1,render,Letter page with Core14 text and 540 vector rectangles at 96 DPI,Poppler 26.05.0,ordinary,
-pdf-scan,pdf-1;jpeg-baseline,render,Letter page containing a 2560-square JPEG and grayscale soft mask at 96 DPI,Poppler 26.05.0,heavy,
-svg-scene,svg-static,render,2560-square scene; 180 gradient circles plus clipping and Gaussian blur,librsvg 2.58.0,heavy,
-tgs-animation,tgs;lottie-json,render,All 180 frames of a 512-square 44-layer sticker; supersampling 1,rlottie ea06d2f,heavy,
-word-page,docx-transitional,render,First Letter page; paragraphs/table/photo/footer using installed DejaVu Sans at 96 DPI,LibreOfficeDev 26.8 alpha0,ordinary,
-presentation-slide,pptx-transitional,render,960x540 slide; inherited title layout plus photo and themed chart shapes,LibreOfficeDev 26.8 alpha0,ordinary,
-spreadsheet-read,xlsx-transitional,read,All 400000 numeric XLSX cells including 80000 cached formulas; LE binary64 export,ExcelDataReader 3.9.0 / .NET 11 JIT,heavy,
+remux-hls,mp4-classic;mpeg-ts,write,Complete 30-minute AVC/AAC MP4 to MPEG-TS stream copy,FFmpeg,heavy,results/2026-12-01-refresh/README.md
+hls-segment-30m,hls-ts-vod;mpeg-ts,write,Complete 30-minute AVC/AAC VOD segmentation; playlist and every MPEG-TS segment,FFmpeg,heavy,results/2026-12-01-refresh/README.md
+pdf-page,pdf-1,render,Letter page with Core14 text and 540 vector rectangles at 96 DPI,Poppler 26.05.0,ordinary,results/2026-12-01-refresh/README.md
+pdf-scan,pdf-1;jpeg-baseline,render,Letter page containing a 2560-square JPEG and grayscale soft mask at 96 DPI,Poppler 26.05.0,heavy,results/2026-12-01-refresh/README.md
+svg-scene,svg-static,render,2560-square scene; 180 gradient circles plus clipping and Gaussian blur,librsvg 2.58.0,heavy,results/2026-12-01-refresh/README.md
+tgs-animation,tgs;lottie-json,render,All 180 frames of a 512-square 44-layer sticker; supersampling 1,rlottie ea06d2f,heavy,results/2026-12-01-refresh/README.md
+word-page,docx-transitional,render,First Letter page; paragraphs/table/photo/footer using installed DejaVu Sans at 96 DPI,LibreOfficeDev 26.8 alpha0,ordinary,results/2026-12-01-refresh/README.md
+presentation-slide,pptx-transitional,render,960x540 slide; inherited title layout plus photo and themed chart shapes,LibreOfficeDev 26.8 alpha0,ordinary,results/2026-12-01-refresh/README.md
+spreadsheet-read,xlsx-transitional,read,All 400000 numeric XLSX cells including 80000 cached formulas; LE binary64 export,ExcelDataReader 3.9.0 / .NET 11 JIT,heavy,results/2026-12-01-refresh/README.md
 mesh-preview,3mf-core,render,Complete 28-mesh dog.3mf model to 512-square RGBA; warmed JIT operation mean and lifetime RSS,Render.NET `8d2a437` / .NET 11 JIT,heavy,../mesh-performance.md
-ogg-index,ogg,read,Complete 1800-second Ogg Opus scan and all encoded payload bytes,FFmpeg,heavy,
+ogg-index,ogg,read,Complete 1800-second Ogg Opus scan and all encoded payload bytes,FFmpeg,heavy,results/2026-12-01-refresh/README.md
 hls-cold-transcode-portrait-fullpixel-1080x1920-ecores,mp4-classic;avc-main;hls-fmp4,process,"Cold 6 s portrait AVC/AAC MP4 to fMP4 HLS at 1080×1920, 30 fps and three indexed GOPs. Full-pixel and fractional search in the same build on E cores 8 and 9",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-02-hls-indexed/README.md
 hls-cold-transcode-portrait-fullpixel-720x1280-ecores,mp4-classic;avc-main;hls-fmp4,process,"Cold 6 s portrait AVC/AAC MP4 to fMP4 HLS at 720×1280, 30 fps and three indexed GOPs. Full-pixel and fractional search in the same build on E cores 8 and 9",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-02-hls-indexed/README.md
 hls-cold-transcode-portrait-adaptive-b-1080x1920-ecores,mp4-classic;avc-high;hls-fmp4,process,"Cold 6 s AVC/AAC MP4 to fMP4 HLS at 1080×1920, 30 fps, three indexed GOPs and adaptive B-picture transforms on E cores 10 and 11",FFmpeg 6.1.1 / libx264 veryfast,heavy,results/2026-12-02-h264-adaptive-b/README.md
@@ -682,7 +682,7 @@ vp8-decode-corpus-720p60,webm-file;vp8,decode,"Complete 1,440-frame 1280×720 VP
 vp9-decode-corpus-720p60,webm-file;vp9-p0,decode,"Complete 1,440-frame 1280×720 VP9 WebM at 24 fps over 60 seconds",FFmpeg 6.1.1 VP9,heavy,results/2026-12-25-vpx-webm/README.md
 theora-decode-corpus-720p60,ogg;theora,decode,"Complete 1,440-frame 1280×720 Theora Ogg at 24 fps over 60 seconds",FFmpeg 6.1.1 Theora,heavy,results/2026-12-25-theora-ogg/README.md
 mpeg4-decode-corpus-720p60,avi;mpeg4-asp,decode,"Complete 1,440-frame 1280×720 MPEG-4 Visual AVI at 24 fps over 60 seconds",FFmpeg 6.1.1 MPEG-4 Visual,heavy,results/2026-12-25-mpeg4-avi/README.md
-vp9-transform-workspace-reuse-720p,webm-file;vp9-p0,decode,"Complete 100-frame 1280×720 VP9 alpha WebM with reusable inverse-transform workspace",FFmpeg 6.1.1 VP9,heavy,results/2026-12-26-vp9-transform-reuse/README.md
+vp9-transform-workspace-reuse-720p,webm-file;vp9-p0,decode,Complete 100-frame 1280×720 VP9 alpha WebM with reusable inverse-transform workspace,FFmpeg 6.1.1 VP9,heavy,results/2026-12-26-vp9-transform-reuse/README.md
 mp3-encode-pcm16-stereo,mp3-mpeg1,encode,Stereo WAVE to 128 kbit/s Layer III with decoded source quality,FFmpeg 6.1.1 / libmp3lame,ordinary,results/2026-12-26-mp3-encode/README.md
 vp8-encode-real720p,webm-file;vp8,encode,60 frames of real 720x404 30 fps Y4M to VP8 WebM,FFmpeg 6.1.1 / libvpx,ordinary,results/2026-12-26-vp8-encode-real720p/README.md
 av1-encode-real720p,mp4-classic;av1-main,encode,60 frames of real 720x404 30 fps Y4M to AV1 Main MP4,FFmpeg 6.1.1 / libaom,ordinary,results/2026-12-26-av1-encode-real720p/README.md
@@ -696,10 +696,10 @@ vp9-decode-boolean-refill-720p60,webm-file;vp9-p0,decode,"Complete 1,440-frame 1
 vp8-decode-static-tables-720p60,webm-file;vp8,decode,"Complete 1,440-frame 1280x720 VP8 Profile 0 WebM at 24 fps with static decoder probability tables",FFmpeg 6.1.1 VP8,heavy,results/2026-12-26-vp8-static-tables/README.md
 vp8-decode-motion-tables-720p60,webm-file;vp8,decode,"Complete 1,440-frame 1280x720 VP8 Profile 0 WebM at 24 fps with named motion-reader probability tables",FFmpeg 6.1.1 VP8,heavy,results/2026-12-26-vp8-motion-tables/README.md
 vp8-decode-split-motion-720p60,webm-file;vp8,decode,"Complete 1,440-frame 1280x720 VP8 Profile 0 WebM with precomputed split-motion offsets",FFmpeg 6.1.1 VP8,heavy,results/2026-12-28-vp8-split-motion/README.md
-av1-decode-bit-reversal-tables-dinner-main10,mp4-classic;av1-main,decode,"Complete 600-frame 1280x720 AV1 Main 10 MP4 with immutable inverse-DCT bit-reversal tables",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-bit-reversal-tables/README.md
-av1-decode-loop-boundary-helper-dinner-main10,mp4-classic;av1-main,decode,"Complete 600-frame 1280x720 AV1 Main 10 MP4 with separated loop-filter boundary selection",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-loop-boundary-helper/README.md
-av1-decode-filter-table-names-dinner-main10,mp4-classic;av1-main,decode,"Complete 600-frame 1280x720 AV1 Main 10 MP4 with named filter-block geometry tables",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-filter-table-names/README.md
-av1-decode-motion-candidates-dinner-main10,mp4-classic;av1-main,decode,"Complete 600-frame 1280x720 AV1 Main 10 MP4 with separated motion-candidate reference handling",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-motion-candidates/README.md
-av1-decode-subpixel-pipeline-dinner-main10,mp4-classic;av1-main,decode,"Complete 600-frame 1280x720 AV1 Main 10 MP4 with separated horizontal subpixel interpolation stages",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-subpixel-pipeline/README.md
-av1-decode-wiener-structure-dinner-main10,mp4-classic;av1-main,decode,"Complete 600-frame 1280x720 AV1 Main 10 MP4 with shared Wiener filter parameters and vertical row access",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-wiener-structure/README.md
-audio-pcm16-float64,pcm-s16;mp3-mpeg1,process,"Complete 2460.096-second stereo MP3 with shared floating-point PCM16 conversion and direct interleaved Float64 handling",FFmpeg / libswresample,heavy,results/2026-12-26-audio-pcm16-float64/README.md
+av1-decode-bit-reversal-tables-dinner-main10,mp4-classic;av1-main,decode,Complete 600-frame 1280x720 AV1 Main 10 MP4 with immutable inverse-DCT bit-reversal tables,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-bit-reversal-tables/README.md
+av1-decode-loop-boundary-helper-dinner-main10,mp4-classic;av1-main,decode,Complete 600-frame 1280x720 AV1 Main 10 MP4 with separated loop-filter boundary selection,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-loop-boundary-helper/README.md
+av1-decode-filter-table-names-dinner-main10,mp4-classic;av1-main,decode,Complete 600-frame 1280x720 AV1 Main 10 MP4 with named filter-block geometry tables,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-filter-table-names/README.md
+av1-decode-motion-candidates-dinner-main10,mp4-classic;av1-main,decode,Complete 600-frame 1280x720 AV1 Main 10 MP4 with separated motion-candidate reference handling,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-motion-candidates/README.md
+av1-decode-subpixel-pipeline-dinner-main10,mp4-classic;av1-main,decode,Complete 600-frame 1280x720 AV1 Main 10 MP4 with separated horizontal subpixel interpolation stages,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-subpixel-pipeline/README.md
+av1-decode-wiener-structure-dinner-main10,mp4-classic;av1-main,decode,Complete 600-frame 1280x720 AV1 Main 10 MP4 with shared Wiener filter parameters and vertical row access,FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-26-av1-wiener-structure/README.md
+audio-pcm16-float64,pcm-s16;mp3-mpeg1,process,Complete 2460.096-second stereo MP3 with shared floating-point PCM16 conversion and direct interleaved Float64 handling,FFmpeg / libswresample,heavy,results/2026-12-26-audio-pcm16-float64/README.md
