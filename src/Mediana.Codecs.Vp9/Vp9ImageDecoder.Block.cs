@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Mediana.Codecs.Vp9
 {
@@ -136,11 +139,7 @@ namespace Mediana.Codecs.Vp9
                                         for (int iy = 0; iy < size; iy++)
                                         {
                                             Span<T> destination = samples.Slice((startY + iy) * planeStride + startX, size);
-                                            for (int ix = 0; ix < size; ix++)
-                                            {
-                                                int sample = int.CreateTruncating(destination[ix]) + coefficients[iy * size + ix];
-                                                destination[ix] = T.CreateTruncating(Math.Clamp(sample, 0, (1 << depth) - 1));
-                                            }
+                                            AddResidual(destination, coefficients.Slice(iy * size, size), (1 << depth) - 1);
                                         }
                                     }
                                 }
@@ -153,6 +152,33 @@ namespace Mediana.Codecs.Vp9
                 }
             }
             if (block.Inter && block.Size >= 3 && totalNonzero == 0) { block.Skip = true; }
+        }
+
+        private static void AddResidual(Span<T> destination, ReadOnlySpan<int> residual, int maximum)
+        {
+            int column = 0;
+            if (typeof(T) == typeof(byte) && Sse2.IsSupported)
+            {
+                ref byte output = ref Unsafe.As<T, byte>(ref destination[0]);
+                Vector128<int> lower = Vector128<int>.Zero;
+                Vector128<int> upper = Vector128.Create(maximum);
+                for (; column <= destination.Length - 4; column += 4)
+                {
+                    uint packed = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref output, column));
+                    Vector128<int> samples = Vector128.WidenLower(
+                        Vector128.WidenLower(Vector128.CreateScalar(packed).AsByte())).AsInt32();
+                    Vector128<int> values = Vector128.LoadUnsafe(ref Unsafe.AsRef(in residual[column]));
+                    Vector128<int> clamped = Vector128.Min(Vector128.Max(samples + values, lower), upper);
+                    Vector128<short> words = Sse2.PackSignedSaturate(clamped, Vector128<int>.Zero);
+                    uint bytes = Sse2.PackUnsignedSaturate(words, Vector128<short>.Zero).AsUInt32().ToScalar();
+                    Unsafe.WriteUnaligned(ref Unsafe.Add(ref output, column), bytes);
+                }
+            }
+            for (; column < destination.Length; column++)
+            {
+                int sample = int.CreateTruncating(destination[column]) + residual[column];
+                destination[column] = T.CreateTruncating(Math.Clamp(sample, 0, maximum));
+            }
         }
 
         private static void Dequantize(Span<int> coefficients, int transform, Vp9TransformType type, int dc, int ac, int depth, int end)
