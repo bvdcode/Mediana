@@ -12,17 +12,21 @@ namespace Mediana.Documents.Pdf
         private readonly TextRenderer _textResources = new(storage.Budget.Options.Text);
         private readonly HashSet<TrueTypeFont> _resolvedFaces = [];
 
-        private PdfFont? CreateResolvedFont(PdfValue source, PdfValue dictionary, bool composite)
+        private PdfFont? CreateResolvedFont(PdfValue source, PdfValue dictionary, bool composite, bool embeddedFallback = false)
         {
             PdfValue unicode = source.Get("ToUnicode");
-            if (composite && unicode.Kind == PdfValueKind.Null) { return null; }
             string name = Get(source, "BaseFont").Name();
+            string fontLabel = embeddedFallback ? "Embedded PDF font" : "PDF font";
+            if (composite && unicode.Kind == PdfValueKind.Null)
+            {
+                _warnings.Add(fontLabel + " '" + name + "' has no ToUnicode map; using its character codes.");
+            }
             FontRequest request = ExternalFontRequest(name);
             TrueTypeFont? face = _textResources.ResolveFont(request, token);
             if (face is null) { return null; }
             ChargeResolvedFont(face);
             PdfUnicodeMap? characters = unicode.Kind == PdfValueKind.Null ? null
-                : PdfUnicodeMap.Read(storage, unicode, composite, token, ChargeOperations, message => _warnings.Add(message));
+                : PdfUnicodeMap.Read(storage, unicode, composite, token, ChargeOperations, message => _warnings.Add(message), allowRecoveredRanges: true);
             Dictionary<int, int> glyphs = [];
             Dictionary<int, TrueTypeFont> glyphFaces = [];
             HashSet<TrueTypeFont> substitutedFaces = [];
@@ -36,7 +40,11 @@ namespace Mediana.Documents.Pdf
             {
                 PdfValue encoding = Get(dictionary, "Encoding");
                 string baseName = encoding.Kind == PdfValueKind.Name ? encoding.Name() : Get(encoding, "BaseEncoding").Text;
-                if (baseName is not ("" or "StandardEncoding" or "WinAnsiEncoding")) { return null; }
+                if (baseName is not ("" or "StandardEncoding" or "WinAnsiEncoding"))
+                {
+                    _warnings.Add(fontLabel + " '" + name + "' uses unsupported encoding '" + baseName + "'; using WinAnsiEncoding.");
+                    baseName = "WinAnsiEncoding";
+                }
                 bool dingbats = name == "ZapfDingbats" && baseName.Length == 0;
                 for (int code = 0; code < 256; code++)
                 {
@@ -55,7 +63,8 @@ namespace Mediana.Documents.Pdf
                     if (characters is null || !characters.TryGetScalar(current, out _))
                     {
                         glyphFaces.Remove(current);
-                        glyphs[current] = glyphName == ".notdef" ? 0 : ResolveGlyph(current, GlyphCode(glyphName));
+                        int scalar = glyphName == ".notdef" ? 0 : GlyphCode(glyphName);
+                        glyphs[current] = scalar > 0 ? ResolveGlyph(current, scalar) : ResolveGlyph(current, 0xFFFD);
                     }
                     current++;
                 }
@@ -68,14 +77,14 @@ namespace Mediana.Documents.Pdf
                         if (glyph >= 0) { widths[code] = selected.Advance(glyph) * 1000 / selected.Units; }
                     }
                     metrics = new(widths, 0, false);
-                    _warnings.Add("Unembedded PDF font '" + name + "' uses the supplied font's advance metrics.");
+                    _warnings.Add(fontLabel + " '" + name + "' uses the supplied font's advance metrics.");
                 }
-                else
-                {
-                    metrics = PdfGlyphMetrics.ReadSimple(storage, dictionary, token);
-                }
+                else { metrics = PdfGlyphMetrics.ReadSimple(storage, dictionary, token); }
             }
-            _warnings.Add("Unembedded PDF font '" + name + "' uses a caller-supplied font program.");
+            if (!embeddedFallback)
+            {
+                _warnings.Add(fontLabel + " '" + name + "' uses a caller-supplied font program.");
+            }
             return new PdfOutlineFont(face, glyphs, metrics)
             {
                 GlyphFaces = glyphFaces,
@@ -86,7 +95,8 @@ namespace Mediana.Documents.Pdf
             {
                 if (!glyphs.TryGetValue(code, out int glyph))
                 {
-                    glyph = characters is not null && characters.TryGetScalar(code, out int scalar) ? ResolveGlyph(code, scalar) : -1;
+                    int scalar = characters is not null && characters.TryGetScalar(code, out int mapped) ? mapped : code;
+                    glyph = ResolveGlyph(code, scalar);
                     glyphs.Add(code, glyph);
                 }
                 return (glyphFaces.GetValueOrDefault(code, face), glyph);

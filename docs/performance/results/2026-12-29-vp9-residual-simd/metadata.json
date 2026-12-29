@@ -1,0 +1,18 @@
+{
+  "case": "vp9-decode-residual-simd-720p60",
+  "input_name": "vp9-720p-60s.webm",
+  "input_sha256": "f73f62b93e8eacf6b8b299bd0ce9beda57da2ceb9e577aaa267e9fafcf85d8d6",
+  "input_bytes": 29158584,
+  "frames": 1440,
+  "width": 1280,
+  "height": 720,
+  "frame_rate": "24/1",
+  "pixel_format": "yuv420p",
+  "baseline": "Mediana parent of b270653c",
+  "optimized": "Mediana b270653c",
+  "alternative": "FFmpeg 6.1.1 VP9 decoder",
+  "measurement_scope": "Five fresh Mediana processes per build pinned to logical CPUs 2 and 4; three fresh FFmpeg processes; warm filesystem cache",
+  "optimization": "SSE2 residual addition and clamp for four 8-bit VP9 samples; generic reconstruction remains for other sample types",
+  "mediana_output_sha256": "36589132586057525f7e7cefec92ffc77b2c9b9a46e7e4d547474c8af6414ab6",
+  "ffmpeg_output_sha256": "7ecbcf086f3dd018cd435d6504b78b113e0eb95f9e52527db77358e58afaa02a"
+}

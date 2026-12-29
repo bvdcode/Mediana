@@ -1,0 +1,19 @@
+{
+  "case": "mp3-decode-real60",
+  "input_name": "mp3-real60.mp3",
+  "input_sha256": "9af6ab450191abd278ab2fd417ed087c217592be151c1035f98fb35fe792840e",
+  "input_bytes": 961686,
+  "source_construction": "The first 60 seconds of a real 41-minute stereo MP3 corpus input copied without re-encoding. The resulting stream duration is 60.024 seconds.",
+  "duration_seconds": 60.024,
+  "sample_rate": 48000,
+  "channels": 2,
+  "alternative": "FFmpeg 6.1.1 native MP3 decoder, Float32 interleaved PCM output",
+  "mediana": "Release Native AOT operation consumer with MP3 container and decoder registered in the benchmark consumer",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes per engine pinned to logical CPU 0, warm filesystem cache",
+  "quality": "Mediana retains 1,105 leading samples that FFmpeg trims. After removing that decoder-delay prefix, the aligned samples have 123.27 dB SNR, 0.0000004172 maximum absolute difference and 0.000000009147 RMSE.",
+  "validation": "The output lengths differ because Mediana retains the 1,105-sample MP3 decoder-delay prefix. The aligned decoded samples are numerically equivalent within Float32 rounding.",
+  "mediana_samples_per_channel": 2881152,
+  "alternative_samples_per_channel": 2880047,
+  "aligned_samples_per_channel": 2880047,
+  "mediana_leading_delay_samples": 1105
+}

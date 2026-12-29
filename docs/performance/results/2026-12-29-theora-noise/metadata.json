@@ -1,0 +1,26 @@
+{
+  "case": "theora-decode-noise-640x360",
+  "input_name": "theora-noise.ogv",
+  "input_sha256": "b5aa2e88db4319f768fdad224d4f0e3d2b9431398344398db1200d5e34d76e18",
+  "input_bytes": 10436467,
+  "frames": 96,
+  "width": 640,
+  "height": 360,
+  "frame_rate": "24/1",
+  "pixel_format": "yuv420p",
+  "duration_seconds": 4.0,
+  "alternative": "FFmpeg 6.1.1 Theora decoder",
+  "measurement_scope": "Five fresh Release comparison processes per engine pinned to logical CPUs 2 and 4; complete 96-frame decode; warm filesystem cache",
+  "revision": "e48eb2a1",
+  "commands": {
+    "mediana": "video-corpus <input> <output.framehash> 0",
+    "reference": "ffmpeg -nostdin -v error -xerror -threads 2 -copyts -noautorotate -i <input> -map 0:0 -an -sn -dn -c:v rawvideo -pix_fmt yuv420p -fps_mode passthrough -threads 1 -f framehash -hash sha256 <output.framehash>"
+  },
+  "quality": {
+    "mediana_output_sha256": "1ffce56375fad8da41c2908f6d3cabef009029690ce8f1a345311d9013f45557",
+    "ffmpeg_output_sha256": "629f1418339990a7f2cb8f4a27e6bad678a7b1458ace26b6554264e1dceb19b8",
+    "visible_hashes_equal": true,
+    "mediana_output_bytes": 10970,
+    "ffmpeg_output_bytes": 10970
+  }
+}

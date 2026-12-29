@@ -12,17 +12,20 @@
       "frames": 1440,
       "height": 720,
       "sha256": "d9b0acb5df5238ecbe136644ffc2863b36db16b2bca6367cfc6a5fefcd059881",
-      "width": 1280
+      "width": 1280,
+      "bytes": 26670000
     }
   },
   "logical_cpus": [
     2,
     4
   ],
-  "mediana_executable_sha256": "ac8132c9da4ea79935b02c00e845cc02bd7fc9293aa562e233b0aba5ec5282bd",
   "reference": "FFmpeg 6.1.1",
-  "repeats": 3,
-  "revision": "ded40ed960307270c0e82ca50c2d772260606bc2",
+  "repeats": 5,
+  "revision": "bc6d4def7e10fe85255e5059a457179a6ea16665",
   "source_collection": "Mediana refresh corpus",
-  "target": "linux-x64 Native AOT"
+  "target": "linux-x64 JIT",
+  "measurement_scope": "Five fresh Release comparison processes per engine pinned to logical CPUs 2 and 4; complete 1,440-frame decode; warm filesystem cache",
+  "mediana_output_sha256": "421efea26436a99a686994c38664f8363385c4e68ea6fb62a66c1e4f76471612",
+  "reference_output_sha256": "16d3bec9beaf36c4025909c5593fff7f2dddcd0a3985221c71cc843c92c5982b"
 }

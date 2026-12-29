@@ -1,0 +1,18 @@
+{
+  "case": "avc-decode-real720p-60s",
+  "input_name": "h264-real720p-60s.mp4",
+  "input_sha256": "c44f233cc7834be978bd64fa3052fad7ee0779d9ff0bca4207f6157875a67d52",
+  "input_bytes": 51316611,
+  "source_construction": "The first 60 seconds of a real 30-minute H.264 MP4 corpus input remuxed with stream copy.",
+  "frames": 1441,
+  "width": 1280,
+  "height": 720,
+  "frame_rate": "24/1",
+  "duration_seconds": 60.041667,
+  "pixel_format": "yuv420p",
+  "alternative": "FFmpeg 6.1.1 native H.264 decoder, one thread, raw YUV420P output",
+  "mediana": "Release Native AOT operation consumer, automatic video corpus catalog",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes per engine pinned to logical CPU 0, warm filesystem cache",
+  "output_sha256": "1ae555fcff80cdedd1f41a1d1b9aa86aadcb23884b1e11305d6c1ab5191d2bca",
+  "validation": "All 1,441 decoded frames are byte-identical in raw YUV420P output"
+}

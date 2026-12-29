@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Ac3/Mediana.Codecs.Ac3.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Aac/Mediana.Codecs.Aac.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Ac3/Mediana.Containers.Ac3.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Av1/Mediana.Codecs.Av1.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Av1/Mediana.Containers.Av1.csproj" />
@@ -33,6 +34,7 @@
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Vc3/Mediana.Containers.Vc3.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Mpeg4Visual/Mediana.Codecs.Mpeg4Visual.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.Mp3/Mediana.Codecs.Mp3.csproj" />
+    <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.Mp3/Mediana.Containers.Mp3.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana/Mediana.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Codecs.H264/Mediana.Codecs.H264.csproj" />
     <ProjectReference Include="$(ProductRoot)/src/Mediana.Containers.MpegTs/Mediana.Containers.MpegTs.csproj" />

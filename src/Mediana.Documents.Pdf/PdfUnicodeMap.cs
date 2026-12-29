@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Mediana.Core;
 
 namespace Mediana.Documents.Pdf
 {
@@ -58,7 +59,7 @@ namespace Mediana.Documents.Pdf
             return true;
         }
 
-        internal static PdfUnicodeMap Read(PdfStorage storage, PdfValue reference, bool composite, CancellationToken token, Action<int> charge, Action<string> warning)
+        internal static PdfUnicodeMap Read(PdfStorage storage, PdfValue reference, bool composite, CancellationToken token, Action<int> charge, Action<string> warning, bool allowRecoveredRanges = false)
         {
             ReadOnlyMemory<byte> bytes = storage.Decode(storage.Object(reference, token), token);
             PdfSyntax syntax = new(bytes, storage.Budget, token);
@@ -129,6 +130,7 @@ namespace Mediana.Documents.Pdf
                 else { permitted.Add((first, last)); }
             }
             PdfUnicodeRange[] ordered = mappings.OrderBy(mapping => mapping.First).ToArray();
+            List<PdfUnicodeRange> valid = [];
             int previousEnd = -1, spaceIndex = 0;
             foreach (PdfUnicodeRange mapping in ordered)
             {
@@ -136,9 +138,19 @@ namespace Mediana.Documents.Pdf
                 previousEnd = mapping.Last;
                 while (spaceIndex < permitted.Count && permitted[spaceIndex].Last < mapping.First) { spaceIndex++; }
                 if (spaceIndex == permitted.Count || mapping.First < permitted[spaceIndex].First || mapping.Last > permitted[spaceIndex].Last)
-                { throw new InvalidDataException("PDF ToUnicode mapping lies outside its code space."); }
+                {
+                    if (!allowRecoveredRanges || !storage.Budget.Options.ValidationMode.AllowsRecovery())
+                    {
+                        throw new InvalidDataException("PDF ToUnicode mapping lies outside its code space.");
+                    }
+
+                    warning("PDF ToUnicode mapping lies outside its code space; the affected mapping was ignored.");
+                    continue;
+                }
+
+                valid.Add(mapping);
             }
-            return new(ordered);
+            return new(valid.ToArray());
 
             int Code(PdfValue value)
             {

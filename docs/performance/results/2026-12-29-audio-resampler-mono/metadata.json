@@ -1,0 +1,26 @@
+{
+  "case": "audio-resampler-mono-ring",
+  "input_name": "long-session.mp3",
+  "input_sha256": "bab6cb207476c4dadfe91921beeda0ebc5c1d6cbe20cbf218e3c312246b698ac",
+  "input_bytes": 39363222,
+  "duration_seconds": 2460.12,
+  "input_sample_rate": 48000,
+  "output_sample_rate": 16000,
+  "input_channels": 2,
+  "output_channels": 1,
+  "output_format": "PCM16LE",
+  "alternative": "FFmpeg 6.1.1 with libswresample",
+  "measurement_scope": "Five fresh Release JIT CLI processes per Mediana build and five FFmpeg processes, pinned to logical CPUs 0 and 6",
+  "optimization": "Duplicate the bounded sample ring so mono convolution can consume one contiguous span and avoid per-tap wrap checks. Use four-wide AVX double-precision dot products when supported, with a scalar contiguous fallback. Multi-channel convolution keeps the existing channel-aware traversal.",
+  "quality": {
+    "mediana_baseline_output_sha256": "ac9b640c9b01dc128a268b7846e84ea1d9afb6bafc124a6393034c29b8e4ee65",
+    "mediana_optimized_output_sha256": "ac9b640c9b01dc128a268b7846e84ea1d9afb6bafc124a6393034c29b8e4ee65",
+    "ffmpeg_output_sha256": "f268be6293ca8d48cb2b342801f8854e011725c70ada746b5e4ad9c6a6f96da0",
+    "mediana_output_bytes": 78723840,
+    "ffmpeg_output_bytes": 78723072,
+    "compared_samples": 39361536,
+    "different_samples_vs_ffmpeg": 39085218,
+    "rmse_vs_ffmpeg": 1203.720462855652,
+    "maximum_absolute_error_vs_ffmpeg": 27968
+  }
+}

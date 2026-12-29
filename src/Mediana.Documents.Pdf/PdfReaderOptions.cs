@@ -14,7 +14,7 @@ namespace Mediana.Documents.Pdf
 
         /// <summary>Shared external font resources. Embedded PDF fonts, encodings and declared advances remain authoritative.
         /// Inline artwork does not replace encoded PDF glyphs.</summary>
-        public TextOptions Text { get; init; } = new();
+        public TextOptions Text { get; init; } = new() { SubstituteMissingFonts = true };
 
         /// <summary>Accepts bytes after EOI in a complete JPEG image carried by a PDF stream.</summary>
         public bool AllowTrailingJpegData { get => ValidationMode.AllowsRecovery() && field; init; } = true;

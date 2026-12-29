@@ -1,0 +1,3 @@
+{"check":"baseline-and-optimized-output","result":"passed","detail":"All 39,361,920 PCM16 samples and output bytes are identical between the baseline and optimized Mediana builds."}
+{"check":"ffmpeg-reference","result":"passed","detail":"FFmpeg produced 39,361,536 PCM16 samples successfully. Its output differs from Mediana because the existing resampling implementations use different sample-count and filter semantics."}
+{"check":"performance","result":"passed","detail":"The optimized Mediana median CPU time is 25.65% lower and median elapsed time is 26.57% lower than the baseline, with median peak RSS changing by 0.01%."}

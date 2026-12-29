@@ -1,0 +1,17 @@
+{
+  "case": "hevc-decode-real720p60-main10",
+  "input_name": "hevc-main10-real60.mp4",
+  "input_sha256": "55662f570e8cc19fa6372d4c840a36bd33c1aea59f214703e4ce55dd0801d741",
+  "input_bytes": 179421432,
+  "source_construction": "A 60-second 1920x1080 HEVC Main 10 MP4 fixture at 50 fps, formed by repeating a real 2.4-second source with stream copy and no re-encoding. The source uses yuv420p10le.",
+  "duration_seconds": 60.0,
+  "width": 1920,
+  "height": 1080,
+  "pixel_format": "yuv420p10le",
+  "frames": 3000,
+  "alternative": "FFmpeg 6.1.1 native HEVC decoder with raw YUV420P10LE MD5 output",
+  "mediana": "Release managed .NET 11 operation consumer with automatic MP4 and HEVC registration",
+  "measurement_scope": "Linux wait4 direct-child accounting, three fresh processes per engine pinned to logical CPU 0, warm filesystem cache; both sides hash native pixels without writing a raw YUV file",
+  "quality": "All 3,000 frames produce identical native YUV420P10LE MD5 digests.",
+  "validation": "Both engines report the same 3,000-frame count and output digest."
+}

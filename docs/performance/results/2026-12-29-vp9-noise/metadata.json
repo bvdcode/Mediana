@@ -1,0 +1,28 @@
+{
+  "case": "vp9-decode-noise-640x360",
+  "input_name": "vp9-noise.webm",
+  "input_sha256": "03bf26d0d91eac8ee24e8f54c4727cf8d58dd2a446a9fbe557a368841be95087",
+  "input_bytes": 10386852,
+  "frames": 96,
+  "width": 640,
+  "height": 360,
+  "frame_rate": "24/1",
+  "pixel_format": "yuv420p",
+  "profile": "VP9 Profile 0",
+  "duration_seconds": 4.0,
+  "baseline": "Current Mediana decoder",
+  "alternative": "FFmpeg 6.1.1 VP9 decoder",
+  "measurement_scope": "Five fresh Release comparison processes per engine pinned to logical CPUs 2 and 4; complete 96-frame decode; warm filesystem cache",
+  "revision": "e48eb2a1",
+  "commands": {
+    "mediana": "video-corpus <input> <output.framehash> 0",
+    "reference": "ffmpeg -nostdin -v error -xerror -threads 2 -copyts -noautorotate -i <input> -map 0:0 -an -sn -dn -c:v rawvideo -pix_fmt yuv420p -fps_mode passthrough -threads 1 -f framehash -hash sha256 <output.framehash>"
+  },
+  "quality": {
+    "mediana_output_sha256": "6a1def9764a1aace2c2cafdba1c06a1c7d6126ea2f20295a14b8fef4c43f7b56",
+    "ffmpeg_output_sha256": "fb14de18689ed869bb19bc8371e9cdda25c50fc7b0dec974dd6908841daa0b07",
+    "visible_hashes_equal": true,
+    "mediana_output_bytes": 10510,
+    "ffmpeg_output_bytes": 10970
+  }
+}

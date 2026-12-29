@@ -1,0 +1,16 @@
+{
+  "case": "opus-decode-real60",
+  "input_name": "opus-real60.ogg",
+  "input_sha256": "2a8d48e6267f91b3de44a8e94d938b43a296b78a6b6b112ebdbbd6b1c7f79105",
+  "input_bytes": 515622,
+  "source_construction": "The first 60 seconds of a real 30-minute stereo Opus Ogg corpus input copied without re-encoding.",
+  "duration_seconds": 60.02,
+  "sample_rate": 48000,
+  "channels": 2,
+  "samples_per_channel": 2880648,
+  "alternative": "FFmpeg 6.1.1 with libopus, Float32 interleaved PCM output",
+  "mediana": "Release Native AOT operation consumer, automatic Ogg and Opus registration",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes per engine pinned to logical CPU 0, warm filesystem cache",
+  "quality": "The decoders produce the same sample count. They are not byte-identical, with 48.09 dB sample SNR, 0.01014 maximum absolute difference and 0.00005543 RMSE.",
+  "validation": "All output files contain 23,045,184 bytes of interleaved Float32 PCM."
+}

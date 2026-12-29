@@ -4,6 +4,7 @@
 using Mediana.Documents.Pdf;
 using Mediana.Drawing;
 using Mediana.Drawing.Fonts;
+using Mediana.Core;
 
 namespace Mediana.Tests
 {
@@ -13,17 +14,19 @@ namespace Mediana.Tests
         private static PdfRenderOptions Render => new() { Dpi = 72, Supersampling = 1 };
 
         [Fact]
-        public async Task UnembeddedFontRequiresAnExplicitResolverAndProducesWarnings()
+        public async Task UnembeddedFontUsesDefaultFallbackAndAllowsStrictOptOut()
         {
             byte[] input = Simple("BT /F 20 Tf 10 40 Td (Hello) Tj ET");
-            using PdfDocument strict = await PdfReader.ReadAsync(new MemoryStream(input));
-            Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(strict, 1, Render));
-            using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(input), Fonts);
+            using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(input));
             using PdfPage page = document.GetPage(1);
             Assert.Empty(page.UnsupportedFeatures);
-            Assert.Contains(page.Warnings, warning => warning.Contains("caller-supplied", StringComparison.Ordinal));
+            Assert.Contains(page.Warnings, warning => warning.Contains("font", StringComparison.OrdinalIgnoreCase));
             using PixelBuffer image = PdfRenderer.Render(page, Render);
             Assert.Contains(image.Pixels.ToArray(), value => value == 0);
+
+            PdfReaderOptions strictOptions = new() { Text = new() };
+            using PdfDocument strict = await PdfReader.ReadAsync(new MemoryStream(input), strictOptions);
+            Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(strict, 1, Render));
         }
 
         [Fact]
@@ -51,10 +54,34 @@ namespace Mediana.Tests
         }
 
         [Fact]
-        public async Task MissingMappingsCannotSilentlySelectAGlyphWithTheSameNumericCode()
+        public async Task MissingMappingsUseNumericFallbackAndCanRemainStrict()
         {
             using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(Composite("<0001> <0002> <0410>", "<0410>")), Fonts);
-            Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(document, 1, Render));
+            using PdfPage page = document.GetPage(1);
+            Assert.Empty(page.UnsupportedFeatures);
+            using PixelBuffer image = PdfRenderer.Render(page, Render);
+            Assert.Contains(image.Pixels.ToArray(), value => value == 0);
+
+            PdfReaderOptions strictOptions = new() { Text = new() };
+            using PdfDocument strict = await PdfReader.ReadAsync(new MemoryStream(Composite("<0001> <0002> <0410>", "<0410>")), strictOptions);
+            Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(strict, 1, Render));
+        }
+
+        [Fact]
+        public async Task CompatibleModeIgnoresToUnicodeMappingsOutsideTheirCodeSpace()
+        {
+            byte[] input = Composite("<0001> <0001> <0410>", "<0001>", space: "<0000> <0000>");
+            using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(input), Fonts);
+            using PdfPage page = document.GetPage(1);
+            Assert.Contains(page.Warnings, warning => warning.Contains("outside its code space", StringComparison.Ordinal));
+            Assert.Contains(page.UnsupportedFeatures, feature => feature.Contains("Unmapped PDF glyph", StringComparison.Ordinal));
+            PdfRenderOptions partialRender = Render with { AllowPartialRendering = true };
+            using PixelBuffer image = PdfRenderer.Render(page, partialRender);
+            Assert.Contains(image.Pixels.ToArray(), value => value == 0);
+
+            PdfReaderOptions strictOptions = Fonts with { ValidationMode = MediaValidationMode.Strict };
+            using PdfDocument strict = await PdfReader.ReadAsync(new MemoryStream(input), strictOptions);
+            Assert.Throws<InvalidDataException>(() => PdfRenderer.Render(strict, 1, Render));
         }
 
         [Fact]

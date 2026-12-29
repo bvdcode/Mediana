@@ -5,32 +5,38 @@
   },
   "cpu_model": "12th Gen Intel(R) Core(TM) i5-12450H",
   "dotnet_sdk": "11.0.101",
+  "logical_cpus": [
+    2,
+    4
+  ],
+  "reference": "FFmpeg 6.1.1",
+  "repeats": 5,
+  "revision": "bc6d4def7e10fe85255e5059a457179a6ea16665",
+  "source_collection": "Mediana refresh corpus",
+  "target": "linux-x64 JIT",
+  "measurement_scope": "Five fresh Release comparison processes per engine and codec pinned to logical CPUs 2 and 4; complete 1,440-frame decode; warm filesystem cache",
   "inputs": {
-    "vp8-xiph-720p-60s": {
+    "vp8-decode-corpus-720p60": {
       "file": "vp8-720p-60s.webm",
       "fps": "24/1",
       "frames": 1440,
       "height": 720,
       "sha256": "da6971ac03867aca274598a30a6036a8c85a4bfad0a8248973c722ba9580fc44",
-      "width": 1280
+      "width": 1280,
+      "bytes": 1904934,
+      "codec": "VP8",
+      "pixel_format": "yuv420p"
     },
-    "vp9-xiph-720p-60s": {
+    "vp9-decode-corpus-720p60": {
       "file": "vp9-720p-60s.webm",
       "fps": "24/1",
       "frames": 1440,
       "height": 720,
       "sha256": "f73f62b93e8eacf6b8b299bd0ce9beda57da2ceb9e577aaa267e9fafcf85d8d6",
-      "width": 1280
+      "width": 1280,
+      "bytes": 29158584,
+      "codec": "VP9 Profile 0",
+      "pixel_format": "yuv420p"
     }
-  },
-  "logical_cpus": [
-    2,
-    4
-  ],
-  "mediana_executable_sha256": "ac8132c9da4ea79935b02c00e845cc02bd7fc9293aa562e233b0aba5ec5282bd",
-  "reference": "FFmpeg 6.1.1",
-  "repeats": 3,
-  "revision": "ded40ed960307270c0e82ca50c2d772260606bc2",
-  "source_collection": "Mediana refresh corpus",
-  "target": "linux-x64 Native AOT"
+  }
 }

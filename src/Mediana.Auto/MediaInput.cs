@@ -47,6 +47,12 @@ namespace Mediana
                 return new(stream, leaveOpen: true, allocator);
             }
 
+            return await OpenForwardOnlyAsync(stream, allocator, bufferBudgetBytes, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async ValueTask<MediaInput> OpenForwardOnlyAsync(Stream stream, MediaBufferAllocator allocator,
+            long bufferBudgetBytes, CancellationToken cancellationToken)
+        {
             const int cacheBytes = WindowBytes * WindowCount;
             if (bufferBudgetBytes < cacheBytes)
             {
