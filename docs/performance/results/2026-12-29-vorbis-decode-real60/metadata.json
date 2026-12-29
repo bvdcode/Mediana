@@ -1,0 +1,15 @@
+{
+  "case": "vorbis-decode-real60",
+  "input_name": "vorbis-real60.ogg",
+  "input_sha256": "00a7c7227b45ee1f7ec25c8ca2b00f30fbe9b447c82cbaaacf34d61ba42cafae",
+  "input_bytes": 837641,
+  "source_construction": "A 60-second stereo Vorbis Ogg track encoded at quality 4 from the real 596-second FLAC corpus input with FFmpeg libvorbis.",
+  "duration_seconds": 60.0,
+  "sample_rate": 48000,
+  "channels": 2,
+  "alternative": "FFmpeg 6.1.1 native Vorbis decoder, Float32 interleaved PCM output",
+  "mediana": "Release managed .NET 11 operation consumer with automatic Ogg and Vorbis registration",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes per engine pinned to logical CPU 0, warm filesystem cache",
+  "quality": "The decoders produce the same sample count. Their floating-point samples are not byte-identical, with 136.49 dB sample SNR, 0.0000000894 maximum absolute difference and 0.000000002085 RMSE.",
+  "validation": "All output files contain 23,040,000 bytes of interleaved Float32 PCM."
+}
