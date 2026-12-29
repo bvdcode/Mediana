@@ -7,7 +7,7 @@
 | ID | Format / variant | Extensions | Operations | Tier | Scope / sources | Comparisons |
 | --- | --- | --- | --- | :---: | --- | --- |
 | <a id="pcm-u8"></a>`pcm-u8` | PCM — Unsigned 8-bit | — | D ◐ · E ◐ | A | Current PCM reading/conversion and WAVE output paths; not a general audio encoder factory. [riff](sources.md#riff) | — |
-| <a id="pcm-s16"></a>`pcm-s16` | PCM — Signed 16-bit, LE/BE | — | D ◐ · E ◐ | A | Both byte orders and native frame conversion need explicit fixtures. [riff](sources.md#riff), [aiff](sources.md#aiff) | [Audio codec and processing performance (5)](../performance/audio.md#audio-resample) |
+| <a id="pcm-s16"></a>`pcm-s16` | PCM — Signed 16-bit, LE/BE | — | D ◐ · E ◐ | A | Both byte orders and native frame conversion need explicit fixtures. [riff](sources.md#riff), [aiff](sources.md#aiff) | [Audio codec and processing performance (6)](../performance/audio.md#audio-resample) |
 | <a id="pcm-s24"></a>`pcm-s24` | PCM — Packed signed 24-bit, LE/BE | — | D ◐ · E □ | A | Current decoding accepts supported 24-bit input; WAVE writer has no packed-24 output. [riff](sources.md#riff), [aiff](sources.md#aiff) | — |
 | <a id="pcm-s32"></a>`pcm-s32` | PCM — Signed 32-bit, LE/BE | — | D ◐ · E ◐ | A | [riff](sources.md#riff), [aiff](sources.md#aiff) | — |
 | <a id="pcm-validbits"></a>`pcm-validbits` | PCM — Valid bits within aligned storage | — | D ◐ · E □ | B | Includes non-byte-aligned precision and extensible WAVE valid-bit declarations. [riff](sources.md#riff), [aiff](sources.md#aiff) | — |

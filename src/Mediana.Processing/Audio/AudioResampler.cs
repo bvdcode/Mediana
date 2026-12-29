@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using Mediana.Core.Audio;
 using Mediana.Core.Memory;
 using Mediana.Core.Timing;
@@ -94,7 +96,8 @@ namespace Mediana.Processing.Audio
                     inputFormat.Channels.ToArray());
                 clock = new AudioSampleClock(input.Timestamp, inputFormat.SampleRate, outputRate);
                 filter = SincFilterBank.Create(inputFormat.SampleRate, outputRate, options, allocator, cancellationToken);
-                history = allocator.Allocate(checked(filter.Taps * inputFormat.Channels.Count * sizeof(double)));
+                int ringLength = checked(filter.Taps * inputFormat.Channels.Count);
+                history = allocator.Allocate(checked(ringLength * sizeof(double) * 2));
             }
             using WritableMediaBuffer output = allocator.Allocate(outputFormat!.GetBufferSize(options.SamplesPerFrame));
             long start = outputSamples;
@@ -185,10 +188,11 @@ namespace Mediana.Processing.Audio
             int channels = inputFormat!.Channels.Count;
             ReadOnlySpan<float> source = MemoryMarshal.Cast<byte, float>(current.GetPlane(0).Span);
             Span<double> ring = MemoryMarshal.Cast<byte, double>(history!.Memory.Span);
+            int ringLength = filter!.Taps * channels;
             for (int sample = 0; sample < count; sample++)
             {
                 int sourceOffset = checked((inputOffset + sample) * channels);
-                int ringOffset = (int)((inputSamples + sample) % filter!.Taps) * channels;
+                int ringOffset = (int)((inputSamples + sample) % filter.Taps) * channels;
                 for (int channel = 0; channel < channels; channel++)
                 {
                     float value = source[sourceOffset + channel];
@@ -196,7 +200,9 @@ namespace Mediana.Processing.Audio
                     {
                         throw new InvalidDataException("Audio processing requires finite PCM samples.");
                     }
-                    ring[ringOffset + channel] = value;
+                    double converted = value;
+                    ring[ringOffset + channel] = converted;
+                    ring[ringOffset + ringLength + channel] = converted;
                 }
             }
         }
@@ -205,12 +211,15 @@ namespace Mediana.Processing.Audio
         {
             int channels = inputFormat!.Channels.Count;
             Span<double> ring = MemoryMarshal.Cast<byte, double>(history!.Memory.Span);
+            int ringLength = filter!.Taps * channels;
             for (int sample = 0; sample < count; sample++)
             {
-                int index = (int)((inputSamples + sample) % filter!.Taps) * channels;
+                int index = (int)((inputSamples + sample) % filter.Taps) * channels;
                 for (int channel = 0; channel < channels; channel++)
                 {
-                    ring[index + channel] = PcmSampleAccess.Read(current, inputOffset + sample, channel);
+                    double value = PcmSampleAccess.Read(current, inputOffset + sample, channel);
+                    ring[index + channel] = value;
+                    ring[index + ringLength + channel] = value;
                 }
             }
         }
@@ -235,6 +244,13 @@ namespace Mediana.Processing.Audio
             int channels = inputFormat!.Channels.Count;
             int ringLength = filter!.Taps * channels;
             int firstIndex = checked((int)(firstSample % filter.Taps) * channels);
+            if (channels == 1)
+            {
+                ReadOnlySpan<double> samples = ring.Slice(firstIndex, weights.Length);
+                double value = DotLinear(samples, weights, cancellationToken);
+                PcmSampleAccess.Write(output, AudioSampleFormat.Float64, value);
+                return;
+            }
             for (int channel = 0; channel < channels; channel++)
             {
                 double value = 0;
@@ -279,6 +295,36 @@ namespace Mediana.Processing.Audio
                 }
                 PcmSampleAccess.Write(output[(channel * sizeof(double))..], AudioSampleFormat.Float64, value);
             }
+        }
+
+        private static double DotLinear(ReadOnlySpan<double> samples, ReadOnlySpan<double> weights,
+            CancellationToken cancellationToken)
+        {
+            int tap = 0;
+            Vector256<double> sum = Vector256<double>.Zero;
+            if (Avx.IsSupported)
+            {
+                for (; tap <= weights.Length - Vector256<double>.Count; tap += Vector256<double>.Count)
+                {
+                    if ((tap & 1023) == 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                    Vector256<double> input = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(samples), (nuint)tap);
+                    Vector256<double> coefficients = Vector256.LoadUnsafe(ref MemoryMarshal.GetReference(weights), (nuint)tap);
+                    sum = Avx.Add(sum, Avx.Multiply(input, coefficients));
+                }
+            }
+            double value = sum.GetElement(0) + sum.GetElement(1) + sum.GetElement(2) + sum.GetElement(3);
+            for (; tap < weights.Length; tap++)
+            {
+                if ((tap & 1023) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                value += samples[tap] * weights[tap];
+            }
+            return value;
         }
 
         private long OutputLength() => checked((long)(((Int128)inputSamples * outputRate + inputFormat!.SampleRate - 1) / inputFormat.SampleRate));
