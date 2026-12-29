@@ -87,12 +87,32 @@ namespace Mediana.Documents.Pdf
                 if (face is null) { return new PdfMetricsFont(metrics); }
                 PdfValue encoding = Get(dictionary, "Encoding");
                 string baseName = encoding.Kind == PdfValueKind.Name ? encoding.Text : Get(encoding, "BaseEncoding").Text;
-                if (baseName is not ("" or "WinAnsiEncoding")) { return null; }
+                if (baseName is not ("" or "StandardEncoding" or "WinAnsiEncoding"))
+                {
+                    PdfFont? fallback = CreateResolvedFont(source, dictionary, composite, embeddedFallback: true);
+                    if (fallback is not null)
+                    {
+                        _warnings.Add("Embedded PDF font '" + Get(source, "BaseFont").Name() + "' uses unsupported encoding '" + baseName + "'; using a fallback font.");
+                        return fallback;
+                    }
+
+                    return null;
+                }
                 bool symbolic = encoding.Kind == PdfValueKind.Null || (Get(descriptor, "Flags").Integer() & 4) != 0;
                 for (int code = 0; code < 256; code++)
                 {
                     int glyph = symbolic ? face.EncodedGlyph(code, 1, 0) : face.Glyph(WinAnsi(code));
-                    if (glyph < 0) { return null; }
+                    if (glyph < 0)
+                    {
+                        PdfFont? fallback = CreateResolvedFont(source, dictionary, composite, embeddedFallback: true);
+                        if (fallback is not null)
+                        {
+                            _warnings.Add("Embedded PDF font '" + Get(source, "BaseFont").Name() + "' has incomplete glyph coverage; using a fallback font.");
+                            return fallback;
+                        }
+
+                        return null;
+                    }
                     glyphs[code] = glyph;
                 }
                 int current = -1;

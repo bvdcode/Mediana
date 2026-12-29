@@ -58,7 +58,8 @@ namespace Mediana.Tests
             using PdfDocument unused = await PdfReader.ReadAsync(new MemoryStream(initial));
             Assert.Empty(unused.GetPage(1).UnsupportedFeatures);
             byte[] text = PdfTestDocument.Create("BT /F 12 Tf (Actual text) Tj ET", resources: "/Font << /F 5 0 R >>", extraObjects: font);
-            using PdfDocument painted = await PdfReader.ReadAsync(new MemoryStream(text));
+            PdfReaderOptions strictOptions = new() { Text = new() };
+            using PdfDocument painted = await PdfReader.ReadAsync(new MemoryStream(text), strictOptions);
             Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(painted.GetPage(1)));
         }
     }

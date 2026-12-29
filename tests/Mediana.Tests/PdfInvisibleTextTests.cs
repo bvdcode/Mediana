@@ -14,7 +14,8 @@ namespace Mediana.Tests
         [Fact]
         public async Task VisibleUnembeddedTextStillRequiresOutlines()
         {
-            using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(PdfInvisibleTextTestInput.Create(0)));
+            PdfReaderOptions strictOptions = new() { Text = new() };
+            using PdfDocument document = await PdfReader.ReadAsync(new MemoryStream(PdfInvisibleTextTestInput.Create(0)), strictOptions);
             using PdfPage page = document.GetPage(1);
             Assert.Throws<NotSupportedException>(() => PdfRenderer.Render(page));
         }
