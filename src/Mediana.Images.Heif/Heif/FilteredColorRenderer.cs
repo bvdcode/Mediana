@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
-using System.Buffers;
 using System.Numerics;
+using Mediana.Codecs.Hevc;
 using Mediana.Images.Heif.Hevc;
 using Mediana.Processing;
 
@@ -15,11 +15,11 @@ namespace Mediana.Images.Heif.Container
             ColorRowConverter<T> convert, Span<byte> pixels, CancellationToken cancellationToken)
             where T : unmanaged, IBinaryInteger<T>, IUnsignedNumber<T>
         {
-            float[] workspace = ArrayPool<float>.Shared.Rent(upsampler.WorkspaceLength);
+            float[] workspace = DiscardingArrayPool<float>.Shared.Rent(upsampler.WorkspaceLength);
             T[]? rows = null;
             try
             {
-                rows = ArrayPool<T>.Shared.Rent(checked(upsampler.OutputWidth * 2));
+                rows = DiscardingArrayPool<T>.Shared.Rent(checked(upsampler.OutputWidth * 2));
                 Span<T> cbRow = rows.AsSpan(0, upsampler.OutputWidth);
                 Span<T> crRow = rows.AsSpan(upsampler.OutputWidth, upsampler.OutputWidth);
                 ColorPlaneLayout layout = new(crop.Width, 1, crop.Width, crop.Width, 1, 1);
@@ -36,8 +36,8 @@ namespace Mediana.Images.Heif.Container
             }
             finally
             {
-                if (rows is not null) { ArrayPool<T>.Shared.Return(rows); }
-                ArrayPool<float>.Shared.Return(workspace);
+                if (rows is not null) { DiscardingArrayPool<T>.Shared.Return(rows); }
+                DiscardingArrayPool<float>.Shared.Return(workspace);
             }
         }
     }

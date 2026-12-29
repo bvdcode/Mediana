@@ -27,7 +27,8 @@ namespace Mediana.Codecs.Hevc
         private bool disposed;
 
         public CodingBlockMap(int width, int height, PicturePartitions? partitions = null)
-            : this(width, height, ArrayPool<byte>.Shared, ArrayPool<sbyte>.Shared, ArrayPool<bool>.Shared)
+            : this(width, height, DiscardingArrayPool<byte>.Shared, DiscardingArrayPool<sbyte>.Shared,
+                DiscardingArrayPool<bool>.Shared)
         {
             Partitions = partitions;
         }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
+using System.Buffers;
 using Mediana.Core.Memory;
 using Mediana.IO;
 
@@ -10,6 +11,8 @@ namespace Mediana
     {
         private const int WindowBytes = 64 * 1024;
         private const int WindowCount = 8;
+        private const int OperationPoolMaximumArrayLength = 1024 * 1024;
+        private const int OperationPoolMaximumArraysPerBucket = 1;
         internal MediaStreamBinding Binding { get; }
 
         private MediaInput(Stream stream, bool leaveOpen, MediaBufferAllocator allocator)
@@ -41,7 +44,8 @@ namespace Mediana
             {
                 throw new ArgumentException("A readable input is required.", nameof(stream));
             }
-            MediaBufferAllocator allocator = new(bufferBudgetBytes, System.Buffers.MemoryPool<byte>.Shared);
+            ArrayPool<byte> pool = ArrayPool<byte>.Create(OperationPoolMaximumArrayLength, OperationPoolMaximumArraysPerBucket);
+            MediaBufferAllocator allocator = MediaBufferAllocator.FromArrayPool(bufferBudgetBytes, pool);
             if (stream.CanSeek)
             {
                 return new(stream, leaveOpen: true, allocator);

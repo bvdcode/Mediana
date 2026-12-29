@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.Buffers;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Mediana.Codecs.Hevc;
 using Mediana.Images.Heif.Container;
 
 namespace Mediana.Images.Heif
@@ -65,7 +65,7 @@ namespace Mediana.Images.Heif
 
             HeicDecodeOptions limits = options ?? HeicDecodeOptions.Default;
             const int CopyBufferBytes = 81920;
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Min(CopyBufferBytes, limits.MaxInputBytes));
+            byte[] buffer = DiscardingArrayPool<byte>.Shared.Rent(Math.Min(CopyBufferBytes, limits.MaxInputBytes));
             try
             {
                 using MemoryStream encoded = new MemoryStream();
@@ -92,7 +92,7 @@ namespace Mediana.Images.Heif
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                DiscardingArrayPool<byte>.Shared.Return(buffer);
             }
         }
 
