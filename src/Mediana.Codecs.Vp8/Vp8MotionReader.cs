@@ -11,11 +11,11 @@ namespace Mediana.Codecs.Vp8
         private static ReadOnlySpan<byte> PartitionProbabilities => [110, 111, 150];
         private static ReadOnlySpan<sbyte> SubblockTree => [0, 2, -1, 4, -2, -3];
         private static ReadOnlySpan<sbyte> MagnitudeTree => [2, 8, 4, 6, 0, -1, -2, -3, 10, 12, -4, -5, -6, -7];
-        private static ReadOnlySpan<byte> Partitions =>
-        [0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,
-         0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,
-         0,0,1,1,0,0,1,1,2,2,3,3,2,2,3,3,
-         0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+        private static ReadOnlySpan<byte> SplitOffsets =>
+        [0,1,2,3,4,5,6,7, 8,9,10,11,12,13,14,15,
+         0,1,4,5,8,9,12,13, 2,3,6,7,10,11,14,15,
+         0,1,4,5, 2,3,6,7, 8,9,12,13, 10,11,14,15,
+         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
         internal static void Read(Vp8FrameHeader header, ref Vp8Macroblock current, in Vp8Macroblock left,
             in Vp8Macroblock above, in Vp8Macroblock aboveLeft, int column, int row, int columns, int rows)
@@ -41,11 +41,13 @@ namespace Mediana.Codecs.Vp8
             in Vp8Macroblock above, Vp8MotionVector best)
         {
             int partition = header.Control.Tree(PartitionTree, PartitionProbabilities);
-            ReadOnlySpan<byte> map = Partitions.Slice(partition * 16, 16);
             int count = partition switch { 0 or 1 => 2, 2 => 4, 3 => 16, _ => throw new InvalidDataException("Invalid VP8 motion partition.") };
+            int groupSize = partition switch { 0 or 1 => 8, 2 => 4, 3 => 1, _ => throw new InvalidDataException("Invalid VP8 motion partition.") };
+            ReadOnlySpan<byte> offsets = SplitOffsets.Slice(partition switch { 0 => 0, 1 => 16, 2 => 32, 3 => 48, _ => throw new InvalidDataException("Invalid VP8 motion partition.") });
             for (int group = 0; group < count; group++)
             {
-                int first = map.IndexOf((byte)group);
+                ReadOnlySpan<byte> groupOffsets = offsets.Slice(group * groupSize, groupSize);
+                int first = groupOffsets[0];
                 Vp8MotionVector l = (first & 3) != 0 ? current.Blocks[first - 1] : Vp8MotionContext.IsSplit(left) != 0 ? left.Blocks[first + 3] : left.Motion;
                 Vp8MotionVector a = first >= 4 ? current.Blocks[first - 4] : Vp8MotionContext.IsSplit(above) != 0 ? above.Blocks[first + 12] : above.Motion;
                 int context = l == a ? l == default ? 4 : 3 : a == default ? 2 : l == default ? 1 : 0;
@@ -58,7 +60,10 @@ namespace Mediana.Codecs.Vp8
                     3 => ReadVector(header.Control, header.MotionProbabilities).Add(best),
                     _ => throw new InvalidDataException("Invalid VP8 subblock motion mode.")
                 };
-                for (int i = first; i < 16; i++) { if (map[i] == group) { current.Blocks[i] = motion; } }
+                for (int index = 0; index < groupOffsets.Length; index++)
+                {
+                    current.Blocks[groupOffsets[index]] = motion;
+                }
             }
         }
 
