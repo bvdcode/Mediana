@@ -708,3 +708,4 @@ audio-resampler-mono-ring,pcm-s16;mp3-mpeg1,process,"Complete 2,460-second stere
 vp9-decode-noise-640x360,webm-file;vp9-p0,decode,"Complete 96-frame 640×360 VP9 Profile 0 noise WebM",FFmpeg 6.1.1 VP9,ordinary,results/2026-12-29-vp9-noise/README.md
 theora-decode-noise-640x360,ogg;theora,decode,"Complete 96-frame 640×360 Theora noise Ogg",FFmpeg 6.1.1 Theora,ordinary,results/2026-12-29-theora-residual-simd/README.md
 av1-decode-real720p-loop20s,mp4-classic;av1-main,decode,"20-second 720x404 AV1 Main MP4 fixture at 30 fps, 600 frames, formed by repeating the real 60-frame fixture with stream copy",FFmpeg 6.1.1 / libdav1d,heavy,results/2026-12-29-av1-decode-real720p-loop20s/README.md
+avc-decode-real720p-60s,mp4-classic;avc-main,decode,"60-second real 1280x720 H.264 MP4 at 24 fps, 1,441 frames",FFmpeg 6.1.1 native H.264,heavy,results/2026-12-29-avc-decode-real720p-60s/README.md
