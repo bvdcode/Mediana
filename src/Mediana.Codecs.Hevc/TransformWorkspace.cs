@@ -16,7 +16,7 @@ namespace Mediana.Codecs.Hevc
     internal class TransformWorkspace : IDisposable
     {
         private const int MaximumBlockSamples = 32 * 32;
-        private readonly int[] intermediate = ArrayPool<int>.Shared.Rent(MaximumBlockSamples);
+        private readonly int[] intermediate = DiscardingArrayPool<int>.Shared.Rent(MaximumBlockSamples);
         private bool disposed;
 
         public Span<int> Intermediate
@@ -36,7 +36,7 @@ namespace Mediana.Codecs.Hevc
             if (!disposed)
             {
                 disposed = true;
-                ArrayPool<int>.Shared.Return(intermediate);
+                DiscardingArrayPool<int>.Shared.Return(intermediate);
             }
         }
     }

@@ -124,7 +124,7 @@ namespace Mediana.Codecs.Hevc
             int scaleY = component == 0 ? 1 : slice.Picture.Sequence.SubHeightC;
             int ctbWidth = (1 << slice.Picture.Sequence.Log2Ctb) / scaleX;
             int ctbHeight = (1 << slice.Picture.Sequence.Log2Ctb) / scaleY;
-            TSample[] buffer = ArrayPool<TSample>.Shared.Rent(checked(plane.Width * 2));
+            TSample[] buffer = DiscardingArrayPool<TSample>.Shared.Rent(checked(plane.Width * 2));
             try
             {
                 for (int y = 0; y < plane.Height; y++)
@@ -159,7 +159,7 @@ namespace Mediana.Codecs.Hevc
             }
             finally
             {
-                ArrayPool<TSample>.Shared.Return(buffer);
+                DiscardingArrayPool<TSample>.Shared.Return(buffer);
             }
         }
 

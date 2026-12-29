@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Vadim Belov <https://belov.us>
 
 using System;
-using System.Buffers;
 using System.Collections.Generic;
+using Mediana.Codecs.Hevc;
 
 namespace Mediana.Images.Heif
 {
@@ -39,7 +39,7 @@ namespace Mediana.Images.Heif
                 return new byte[length];
             }
 
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+            byte[] buffer = DiscardingArrayPool<byte>.Shared.Rent(length);
             bool retained = false;
             try
             {
@@ -51,7 +51,7 @@ namespace Mediana.Images.Heif
             {
                 if (!retained)
                 {
-                    ArrayPool<byte>.Shared.Return(buffer);
+                    DiscardingArrayPool<byte>.Shared.Return(buffer);
                 }
             }
         }
@@ -64,7 +64,7 @@ namespace Mediana.Images.Heif
                 if (buffer.Length >= pixels.Length && pixels.Equals((ReadOnlyMemory<byte>)buffer.AsMemory(0, pixels.Length)))
                 {
                     rentals.RemoveAt(index);
-                    ArrayPool<byte>.Shared.Return(buffer);
+                    DiscardingArrayPool<byte>.Shared.Return(buffer);
                     return;
                 }
             }
@@ -77,7 +77,7 @@ namespace Mediana.Images.Heif
                 disposed = true;
                 foreach (byte[] buffer in rentals)
                 {
-                    ArrayPool<byte>.Shared.Return(buffer);
+                    DiscardingArrayPool<byte>.Shared.Return(buffer);
                 }
                 rentals.Clear();
             }

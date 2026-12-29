@@ -53,16 +53,16 @@ namespace Mediana.Codecs.Hevc
                 {
                     if (bitDepth == 8)
                     {
-                        bytes = ArrayPool<byte>.Shared.Rent(count);
+                        bytes = DiscardingArrayPool<byte>.Shared.Rent(count);
                         bytes.AsSpan(0, count).Clear();
                     }
                     else
                     {
-                        words = ArrayPool<ushort>.Shared.Rent(count);
+                        words = DiscardingArrayPool<ushort>.Shared.Rent(count);
                         words.AsSpan(0, count).Clear();
                     }
                 }
-                available = ArrayPool<bool>.Shared.Rent(count / 16);
+                available = DiscardingArrayPool<bool>.Shared.Rent(count / 16);
                 available.AsSpan(0, count / 16).Clear();
                 initialized = true;
             }
@@ -161,7 +161,7 @@ namespace Mediana.Codecs.Hevc
         {
             ThrowIfDisposed();
             if (frozen) { return; }
-            ArrayPool<bool>.Shared.Return(available);
+            DiscardingArrayPool<bool>.Shared.Return(available);
             availabilityReturned = true;
             frozen = true;
         }
@@ -372,15 +372,15 @@ namespace Mediana.Codecs.Hevc
                 disposed = true;
                 if (bytes.Length != 0)
                 {
-                    ArrayPool<byte>.Shared.Return(bytes);
+                    DiscardingArrayPool<byte>.Shared.Return(bytes);
                 }
                 if (words.Length != 0)
                 {
-                    ArrayPool<ushort>.Shared.Return(words);
+                    DiscardingArrayPool<ushort>.Shared.Return(words);
                 }
                 if (available.Length != 0 && !availabilityReturned)
                 {
-                    ArrayPool<bool>.Shared.Return(available);
+                    DiscardingArrayPool<bool>.Shared.Return(available);
                 }
             }
         }
