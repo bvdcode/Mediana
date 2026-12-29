@@ -6,6 +6,7 @@
   "mean_mse": 0.002826388888888889,
   "mean_psnr_db": 72.34440972222222,
   "minimum_frame_psnr_db": 69.78,
+  "global_psnr_db": 72.07763,
   "raw_yuv_bytes": 1990656000,
   "raw_yuv_comparison_repetition": 1
 }
