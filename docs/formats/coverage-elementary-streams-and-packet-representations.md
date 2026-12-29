@@ -21,6 +21,6 @@
 | <a id="aac-adif"></a>`aac-adif` | AAC — ADIF framing | .aac | R □ · W □ | C | [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="aac-latm"></a>`aac-latm` | AAC — LATM / LOAS framing | .latm .loas | R □ · W □ | B | [mpeg-audio](sources.md#mpeg-audio) | — |
 | <a id="aac-asc"></a>`aac-asc` | AAC — Raw access units / AudioSpecificConfig | — | R ◐ · W ◐ | A | Already used for MP4 AAC and AAC encoding; transport boundaries remain explicit. [mpeg-audio](sources.md#mpeg-audio) | — |
-| <a id="ac3-framing"></a>`ac3-framing` | AC-3 / E-AC-3 — Syncframe streams | .ac3 .eac3 | R ◐ · W □ | B | Indexed raw syncframes and E-AC-3 frame sets with opening channel metadata and sample-accurate seeking. [API](../../src/Mediana.Containers.Ac3/README.md). [etsi-audio](sources.md#etsi-audio) | [Audio codec and processing performance (8)](../performance/audio.md#ac3-decode-track) |
+| <a id="ac3-framing"></a>`ac3-framing` | AC-3 / E-AC-3 — Syncframe streams | .ac3 .eac3 | R ◐ · W □ | B | Indexed raw syncframes and E-AC-3 frame sets with opening channel metadata and sample-accurate seeking. [API](../../src/Mediana.Containers.Ac3/README.md). [etsi-audio](sources.md#etsi-audio) | [Audio codec and processing performance (10)](../performance/audio.md#ac3-decode-track) |
 | <a id="dts-framing"></a>`dts-framing` | DTS — Core / extension stream framing | .dts | R □ · W □ | C | [discovery](sources.md#discovery) | — |
 | <a id="y4m"></a>`y4m` | YUV4MPEG2 — Frame stream with explicit geometry | .y4m | R □ · W □ | B | [discovery](sources.md#discovery) | — |

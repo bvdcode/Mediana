@@ -1,0 +1,15 @@
+{
+  "case": "ac3-decode-real60",
+  "input_name": "ac3-real60.ac3",
+  "input_sha256": "4c521b02b6a3391857008c5b6c01576d78591a85b7996b3aba4dce9b8cda839b",
+  "input_bytes": 4800000,
+  "source_construction": "A 60-second six-channel AC-3 raw stream encoded at 640 kbit/s from the real 596-second six-channel AAC-LC M4A corpus input with FFmpeg.",
+  "duration_seconds": 60.0,
+  "sample_rate": 48000,
+  "channels": 6,
+  "alternative": "FFmpeg 6.1.1 native AC-3 decoder, Float32 interleaved PCM output",
+  "mediana": "Release managed .NET 11 operation consumer with automatic raw AC-3/E-AC-3 and decoder registration",
+  "measurement_scope": "Linux wait4 direct-child accounting, five fresh processes per engine pinned to logical CPU 0, warm filesystem cache",
+  "quality": "The decoders produce the same sample count. Channel labels are aligned before comparison. The aligned samples have 41.18 dB sample SNR, 0.0139540434 maximum absolute difference and 0.0001631507 RMSE.",
+  "validation": "All output files contain 69,120,000 bytes of interleaved Float32 PCM."
+}

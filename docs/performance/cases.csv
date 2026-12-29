@@ -714,3 +714,5 @@ aac-decode-real60,mp4-classic,decode,"60-second real 48 kHz six-channel AAC-LC M
 flac-decode-real596s,flac-native;flac-codec,decode,Complete real 596.48-second 48 kHz stereo FLAC track to interleaved signed 32-bit PCM,FFmpeg 6.1.1 native FLAC,heavy,results/2026-12-29-flac-decode-real596s/README.md
 mp3-decode-real60,mp3-mpeg1,decode,60.024-second real 48 kHz stereo MP3 track to interleaved Float32 PCM,FFmpeg 6.1.1 native MP3,heavy,results/2026-12-29-mp3-decode-real60/README.md
 vorbis-decode-real60,ogg;vorbis,decode,60-second real 48 kHz stereo Vorbis Ogg track to interleaved Float32 PCM,FFmpeg 6.1.1 native Vorbis,heavy,results/2026-12-29-vorbis-decode-real60/README.md
+ac3-decode-real60,ac3-framing;ac3,decode,60-second real-derived 48 kHz six-channel AC-3 raw stream to interleaved Float32 PCM,FFmpeg 6.1.1 native AC-3,heavy,results/2026-12-29-ac3-decode-real60/README.md
+eac3-decode-real60,ac3-framing;eac3,decode,60-second real-derived 48 kHz six-channel E-AC-3 raw stream to interleaved Float32 PCM,FFmpeg 6.1.1 native E-AC-3,heavy,results/2026-12-29-eac3-decode-real60/README.md
