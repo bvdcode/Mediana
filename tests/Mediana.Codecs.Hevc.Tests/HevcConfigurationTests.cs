@@ -68,7 +68,6 @@ namespace Mediana.Codecs.Hevc.Tests
 
         [Theory]
         [InlineData(21, 0x8e)]
-        [InlineData(23, 0xe1)]
         [InlineData(25, 2)]
         [InlineData(27, 1)]
         [InlineData(28, 0xc2)]
@@ -79,6 +78,17 @@ namespace Mediana.Codecs.Hevc.Tests
             byte[] bytes = Record;
             bytes[offset] = value;
             Assert.Throws<InvalidDataException>(() => HevcDecoderConfiguration.Read(bytes));
+        }
+
+        [Fact]
+        public void AcceptsASetReservedNalArrayBit()
+        {
+            byte[] bytes = Record;
+            bytes[23] |= 64;
+            HevcDecoderConfiguration configuration = HevcDecoderConfiguration.Read(bytes);
+            HevcNalArray array = Assert.Single(configuration.Arrays);
+            Assert.Equal(33, array.Type);
+            Assert.True(array.IsComplete);
         }
 
         [Theory]

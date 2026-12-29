@@ -84,10 +84,6 @@ namespace Mediana.Formats.Video
                 Require(bytes, offset, 3);
                 int flags = bytes[offset];
                 int type = flags & 63;
-                if ((flags & 64) != 0)
-                {
-                    throw new InvalidDataException("A reserved HEVC NAL array bit is nonzero.");
-                }
                 int count = BinaryPrimitives.ReadUInt16BigEndian(bytes[(offset + 1)..]);
                 offset += 3;
                 Require(bytes, offset, checked(count * 4));
